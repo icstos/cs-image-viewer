@@ -16,8 +16,9 @@
 1. 窗口以隐藏状态创建（开发模式 ``FLET_APP_HIDDEN``，打包版由
    ``[tool.flet.app] hide_window_on_start`` 控制）；
 2. Python 侧构建完 UI 树后，一次性下发尺寸 / 主题 / 底色；
-3. 窗口仍在隐藏状态下居中，并把标题栏切成深色；
+3. 窗口仍在隐藏状态下居中；
 4. 最后一步才显示窗口 —— 用户第一眼看到的就是渲染完成的界面。
+窗口标题栏跟随 Windows 系统主题，不强制改成暗色。
 
 调试环境变量：``CSIV_TIMING=1`` 打印阶段耗时，``CSIV_SMOKE=1`` 自动退出，
 ``CSIV_WEB=1`` 以 Web 方式启动。
@@ -47,11 +48,7 @@ from cs_image_viewer.infra.concurrency import AsyncioRunner
 from cs_image_viewer.infra.display import LocalDisplay
 from cs_image_viewer.infra.platform import SystemPlatform, ctrl_pressed
 from cs_image_viewer.infra.trash import TrashBin
-from cs_image_viewer.infra.windows import (
-    apply_dark_title_bar,
-    ensure_visible,
-    start_show_watchdog,
-)
+from cs_image_viewer.infra.windows import ensure_visible, start_show_watchdog
 from cs_image_viewer.service import ViewerService
 from cs_image_viewer.view import build_app, design, remember_window_size
 from cs_image_viewer.view.scheduler import PageTaskScheduler
@@ -159,11 +156,10 @@ def _configure_window(page: ui.Page) -> None:
 
 
 async def _reveal_window(page: ui.Page) -> None:
-    """居中 + 深色标题栏 + 显示：三步都在窗口不可见时完成，用户只看到最终结果。"""
+    """居中 + 显示：两步都在窗口不可见时完成，用户只看到最终结果。"""
     start_show_watchdog(title=WINDOW_TITLE)
     try:
         await page.window.center()          # 隐藏状态下移动，用户看不到任何跳动
-        apply_dark_title_bar(WINDOW_TITLE)  # 显示前定好标题栏配色
         page.window.visible = True          # 唯一一次「出现」
         page.window.focused = True          # 同时抢焦点：键盘操作立刻可用
         page.update()

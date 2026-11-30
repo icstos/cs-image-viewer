@@ -93,8 +93,9 @@ flet build windows --python-version 3.12      # 产物在 build/windows/
 由 `tools/layered_smoke.py` 的「启动屏底色 = 窗口底色」断言守住，换品牌色时同步改。
 
 `main.py` 的启动顺序是「先布置、后显示」：构建 UI 树 → 一次性下发窗口尺寸/最小尺寸/
-主题/底色（窗口仍隐藏）→ 居中 → 把标题栏切成深色 → 最后显示。
-用户第一眼看到的就是完整界面，不会出现「左上角白窗 → 跳位 → 变暗」的过程。
+主题/底色（窗口仍隐藏）→ 居中 → 最后显示。用户第一眼看到的就是完整界面，不会
+出现「左上角白窗 → 跳位」的过程。标题栏 / 窗口边框跟随 Windows 系统主题，
+程序不主动改成暗色（浅色系统里强行压暗会让窗口框架异常发黑）。
 
 调试用环境变量：`CSIV_TIMING=1` 打印各阶段耗时，`CSIV_SMOKE=1` 启动数秒后自动退出，
 `CSIV_WEB=1` 以 Web 方式启动，`IMAGEVIEWER_HOME` 覆盖数据目录（测试/便携）。
@@ -330,7 +331,7 @@ src/
       trash.py             回收站
       association.py       Windows 文件关联（`imageviewer-assoc`）
       platform.py          平台查询（Windows / Ctrl 状态 / 可执行文件）
-      windows.py           窗口外观（DWM 暗色标题栏 / 居中 / 显示看门狗）
+      windows.py           窗口外观（居中 / 显示看门狗）
       concurrency.py       线程卸载（AsyncioRunner）
     service/             ── 层 3：业务编排，只依赖端口协议
       ports.py             DisplayProvider / FileTrash / AssociationStore / PlatformInfo
@@ -360,5 +361,6 @@ src/
 - 冻结控件树：不要在事件回调里对已挂载控件调用 `update()`，状态变化一律经 `use_state` / `use_effect` 触发重渲染；需要「可查询」的界面信息（快捷键、色表、几何）放在纯数据层，而不是从控件树里反读。
 - `IconButton` 一律用 `icon=` 关键字构造：`@ft.control` 生成的 `__init__` 会把子类新增或重声明的字段排在父类字段之前，位置参数会被别的字段吃掉、`icon` 变 `None`，直到控件挂树才由渲染端抛 `IconButton must have either icon or a visible content specified`。本项目的 `view/glass.py` 因此**不做 `IconButton` 子类**，改用纯工厂函数（没有隐藏的签名顺序）；`tools/layered_smoke.py` 断言两枚翻页按钮都带图标。
 - **构造期通过 ≠ 渲染期通过**：条件渲染的控件（如只有多张图才出现的翻页箭头）必须用能触发该分支的真实场景冒烟，单图 / 空窗口会漏掉。
-- **开发模式下窗口不属于 python 进程**：`py main.py` 时窗口由 `flet.exe` 客户端进程创建（pid 与解释器不同），而打包版里 Python 内嵌在 Flutter 进程内。因此 `infra/windows.py` 的外观函数先按 pid 找窗口、找不到再按窗口标题回落 —— 只按 pid 找会让暗色标题栏与显示看门狗在开发期静默空转（表现：深色界面顶着一条白标题栏）。这条由 `layered_smoke.py` 的「窗口外观函数可接受窗口标题」+「main.py 把窗口标题交给窗口外观」守住。
+- **开发模式下窗口不属于 python 进程**：`py main.py` 时窗口由 `flet.exe` 客户端进程创建（pid 与解释器不同），而打包版里 Python 内嵌在 Flutter 进程内。因此 `infra/windows.py` 的外观函数先按 pid 找窗口、找不到再按窗口标题回落 —— 只按 pid 找会让显示看门狗在开发期静默空转。这条由 `layered_smoke.py` 的「窗口外观函数可接受窗口标题」+「main.py 把窗口标题交给窗口外观」守住。
+- **标题栏不手动改色**：曾经调用 DWM 的 `USE_IMMERSIVE_DARK_MODE` 把标题栏压成深色，在浅色系统主题下窗口框架异常发黑。现在标题栏跟随系统主题；自检断言禁止 `apply_dark_title_bar` 回归。
 - `ui.MenuBar` 的下拉面板位置由 `MenuStyle.alignment` + `SubmenuButton.alignment_offset` 两个量共同决定：Flutter 的 `alignment` 只是**对齐点**（`Alignment.withinRect`），不会把面板内嵌到锚点矩形里，所以顶栏栏目必须撑满栏高并下沉 `MENU_DROP`（= 栏高）才会落在栏下方；嵌套子菜单用 `TOP_RIGHT` 从父项右侧展开。这两个数由 cs-ui 的 `scripts/_menu_bar_logic.py` 断言，改之前先看该文件的说明。

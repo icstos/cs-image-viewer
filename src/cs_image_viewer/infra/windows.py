@@ -1,18 +1,20 @@
 """窗口外观 —— Windows 原生的三件小事，全部用 ``ctypes``，不加依赖。
 
 启动顺序要求「先布置、后显示」，而 Flutter 的窗口在显示之前就已经存在（只是
-不可见），所以这三件事必须在显示**之前**做完：
+不可见），所以这两件事必须在显示**之前**做完：
 
-1. **暗色标题栏**：DWM 属性一旦窗口显示再改，用户会先看到一条白边；
-2. **居中**：隐藏状态下移动窗口，用户看不到任何跳动；
-3. **看门狗**：万一显示流程抛错，也不能留下一个「看不见的进程」——几秒后
+1. **居中**：隐藏状态下移动窗口，用户看不到任何跳动；
+2. **看门狗**：万一显示流程抛错，也不能留下一个「看不见的进程」——几秒后
    兜底把窗口拉出来，用户至少能看到界面和错误提示。
+
+标题栏 / 窗口边框交给 Windows 系统主题决定，程序不主动改 DWM 的暗色属性：
+深色界面配浅色系统时，强行压暗会让窗口框架显得异常发黑。
 
 失败一律静默：这些是锦上添花的平台细节，绝不能因为某个 API 版本差异让程序起不来。
 
 **窗口归属**：打包版里窗口与解释器同进程；开发模式下窗口由 ``flet.exe`` 客户端
 进程创建，两者 pid 不同。因此所有入口都接受一个可选的窗口标题，pid 找不到时按
-标题回落（细节见 :func:`flutter_windows`）——否则开发期暗色标题栏与看门狗都是空转。
+标题回落（细节见 :func:`flutter_windows`）——否则开发期看门狗是空转。
 """
 
 from __future__ import annotations
@@ -22,7 +24,6 @@ import threading
 import time
 
 __all__ = [
-    "apply_dark_title_bar",
     "ensure_visible",
     "flutter_windows",
     "is_visible",
@@ -41,9 +42,8 @@ def flutter_windows(title: str | None = None) -> list[int]:
     1. **本进程 pid** —— 打包版（``flet build``）里 Python 被嵌进 Flutter 进程，
        窗口与解释器同 pid，这是主通道；
     2. **窗口标题** —— 开发模式（``py main.py``）下窗口由 ``flet.exe`` 客户端进程
-       创建，与解释器**不同 pid**，只按 pid 找会得到空列表，于是暗色标题栏和
-       看门狗在开发期全部失效（表现为深色界面顶着一条白标题栏）。给标题时退回
-       按标题精确匹配，两个环境行为一致。
+       创建，与解释器**不同 pid**，只按 pid 找会得到空列表，于是看门狗在开发期
+       失效。给标题时退回按标题精确匹配，两个环境行为一致。
 
     标题通道要求类名仍是 ``FLUTTER_RUNNER_WIN32_WINDOW``：宁可找不到，也不要
     误伤一个同名但不属于本应用的窗口。
@@ -80,25 +80,6 @@ def flutter_windows(title: str | None = None) -> list[int]:
         return by_pid or by_title
     except Exception:
         return []
-
-
-def apply_dark_title_bar(title: str | None = None) -> None:
-    """把标题栏切成深色（DWM），避免深色界面顶一条白边。"""
-    if os.name != "nt":
-        return
-    try:
-        import ctypes
-
-        dwmapi = ctypes.windll.dwmapi
-        enabled = ctypes.c_int(1)
-        for hwnd in flutter_windows(title):
-            # 20 = Windows 11 起的 DWMWA_USE_IMMERSIVE_DARK_MODE，19 = 旧版编号
-            for attribute in (20, 19):
-                dwmapi.DwmSetWindowAttribute(
-                    hwnd, attribute, ctypes.byref(enabled), ctypes.sizeof(enabled)
-                )
-    except Exception:
-        pass
 
 
 def is_visible(hwnd: int) -> bool:

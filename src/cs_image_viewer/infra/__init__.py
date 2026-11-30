@@ -11,7 +11,7 @@
     association  Windows 文件关联（注册表读写）
     trash        回收站
     platform     系统级查询（Ctrl 状态、可执行文件路径）
-    windows      窗口外观（暗色标题栏、揭示、看门狗）
+    windows      窗口外观（居中、揭示、看门狗）
     concurrency  线程卸载（把阻塞调用挪出 UI 线程）
 
 依赖方向：本层可以 import ``models``，**不得** import ``service`` / ``viewmodel``

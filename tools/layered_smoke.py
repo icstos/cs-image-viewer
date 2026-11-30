@@ -760,18 +760,18 @@ def check_wiring() -> None:
           service_pkg.DisplayProvider is DisplayProvider and service_pkg.FileTrash is FileTrash)
 
     # 开发模式下窗口由 flet.exe 客户端进程创建（pid 与解释器不同），窗口外观函数
-    # 必须能按标题回落到那个窗口；main.py 也必须真的把标题传进去，否则暗色标题栏
-    # 与「显示看门狗」在开发期静默空转 —— 表现就是深色界面永远顶着一条白标题栏。
+    # 必须能按标题回落到那个窗口；main.py 也必须真的把标题传进去，否则「显示看门狗」
+    # 在开发期静默空转。标题栏颜色跟随系统主题，程序不得主动改 DWM 暗色属性。
     from cs_image_viewer.infra import windows as win
 
-    appearance = (win.flutter_windows, win.apply_dark_title_bar,
-                  win.ensure_visible, win.start_show_watchdog)
+    appearance = (win.flutter_windows, win.ensure_visible, win.start_show_watchdog)
     check("窗口外观函数可接受窗口标题",
           all("title" in inspect.signature(fn).parameters for fn in appearance))
+    check("不主动强制暗色标题栏", not hasattr(win, "apply_dark_title_bar"))
     main_source = (ROOT / "main.py").read_text(encoding="utf-8")
     check("main.py 把窗口标题交给窗口外观",
-          "apply_dark_title_bar(WINDOW_TITLE)" in main_source
-          and "start_show_watchdog(title=WINDOW_TITLE)" in main_source)
+          "start_show_watchdog(title=WINDOW_TITLE)" in main_source
+          and "apply_dark_title_bar" not in main_source)
     # src 布局打包必需：删掉这段引导，打包后包在 <app>/src/ 而 sys.path 不含它。
     check("main.py 保留 src 布局引导",
           "sys.path.insert(0, str(_SRC))" in main_source
