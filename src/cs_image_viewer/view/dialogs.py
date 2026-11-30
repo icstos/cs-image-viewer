@@ -73,10 +73,9 @@ def info_dialog(
     on_close: Callable,
     selectable: bool = False,
 ) -> ui.AlertDialog:
-    """只读信息弹窗：关联状态、共享缓存统计这类多行诊断文本。
+    """只读信息弹窗：关联状态这类多行文本。
 
-    ``selectable=True`` 让统计文本可复制 —— 诊断信息要能贴进 issue，而不是只能
-    截图；多行文本不设 ``max_lines``，由内容自己决定高度。
+    ``selectable=True`` 让文本可复制；多行文本不设 ``max_lines``，由内容自己决定高度。
     """
     return ui.AlertDialog(
         modal=True,

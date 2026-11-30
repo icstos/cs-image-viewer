@@ -57,13 +57,11 @@ class Action(StrEnum):
     # 文件
     OPEN_FILE = "open_file"
     OPEN_FOLDER = "open_folder"
-    OPEN_NEW_WINDOW = "open_new_window"
     EXPORT_FRAME = "export_frame"
     DELETE = "delete"
     ASSOC_INSTALL = "assoc.install"
     ASSOC_UNINSTALL = "assoc.uninstall"
     ASSOC_STATUS = "assoc.status"
-    SERVICE_STATUS = "service_status"
 
 
 #: 只由键盘 / 滚轮触发、**没有菜单入口**的动作。

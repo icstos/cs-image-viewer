@@ -1,18 +1,12 @@
 """图像解码 / 变换 / 编码的**纯函数层**（无状态、无框架依赖）。
 
 一次「打开图片」要经过 解码 → EXIF 摆正 → 色彩归一化 → 显示层变换 → 限尺寸 →
-编码 六步。这条管线有**两个执行者**：
+编码 六步。调用方是 :class:`cs_image_viewer.infra.display.local.LocalDisplay`。
 
-1. :class:`cs_image_viewer.infra.display.local.LocalDisplay` —— 窗口进程内的本地解码
-   （动图逐帧、共享服务不可用时的降级、导出原图）；
-2. :class:`cs_image_viewer.infra.shared.service.ImageService` —— 常驻服务的共享缓存
-   （把编码结果写进磁盘缓存给所有窗口复用）。
-
-两条路径必须逐字节一致，否则「走缓存」和「走本地」会看到不同的图。因此这里只放
-无状态函数：谁调用都一样，也便于单独测试。
+这里只放无状态函数：谁调用都一样，也便于单独测试。
 
 约定：本模块的函数**不持有文件句柄**（打开即关闭），句柄的生命周期由调用方自己
-管理 —— 服务侧完全不保留句柄，因为它的产物是磁盘上的 blob。
+管理 —— 动图要 seek，调用方会为它保留句柄。
 """
 
 from __future__ import annotations
@@ -171,7 +165,7 @@ def to_data_uri(im: Image.Image) -> str:
 
 
 def bytes_to_data_uri(data: bytes, mime: str) -> str:
-    """已编码字节流 -> data URI（共享缓存读回 blob 时用）。"""
+    """已编码字节流 -> data URI。"""
     return f"data:{mime};base64,{base64.b64encode(data).decode('ascii')}"
 
 

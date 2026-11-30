@@ -53,7 +53,7 @@ from ..models import (
     zoom_to_region,
 )
 from ..models.geometry import ZOOM_STEP
-from .formatting import format_service_report, format_status
+from .formatting import format_status
 from .ports import BackgroundRunner, TaskScheduler, ViewerFacade
 
 __all__ = ["ViewerViewModel"]
@@ -84,7 +84,6 @@ class ViewerViewModel:
         )
         self._info = ImageInfo()
         self._frame = 0
-        self._shared = False
         self._notice_seq = 0
         self._generation = 0
         self._drag_origin: tuple[float, float] | None = None
@@ -224,13 +223,11 @@ class ViewerViewModel:
             Action.FRAME_NEXT: lambda: self.step_frame(1),
             Action.OPEN_FILE: lambda: self._ask(RequestKind.PICK_FILE),
             Action.OPEN_FOLDER: lambda: self._ask(RequestKind.PICK_FOLDER),
-            Action.OPEN_NEW_WINDOW: lambda: self._ask(RequestKind.PICK_MANY),
             Action.EXPORT_FRAME: lambda: self._ask(RequestKind.SAVE_FRAME),
             Action.DELETE: self.request_delete,
             Action.ASSOC_INSTALL: self.request_association_install,
             Action.ASSOC_UNINSTALL: self.request_association_uninstall,
             Action.ASSOC_STATUS: self.show_association_status,
-            Action.SERVICE_STATUS: self.show_service_report,
         }
         for seconds in SLIDESHOW_INTERVALS:
             table[interval_action(seconds)] = lambda s=seconds: self.set_interval(s)
@@ -262,8 +259,6 @@ class ViewerViewModel:
             self.dispatch_async(self.open_file(first))
         elif request is RequestKind.PICK_FOLDER:
             self.dispatch_async(self.open_folder(first))
-        elif request is RequestKind.PICK_MANY:
-            self.dispatch_async(self.open_in_new_windows([Path(p) for p in paths]))
 
     def submit_save(self, target: str | Path) -> None:
         """视图选完保存路径后回填。"""
@@ -290,13 +285,6 @@ class ViewerViewModel:
             self._collapse()
             return
         await self._load()
-
-    async def open_in_new_windows(self, paths: Sequence[Path]) -> None:
-        launched = await self._runner.run(lambda: self._viewer.open_in_new_windows(paths))
-        if launched == 0:
-            self._notify("无法启动新窗口", Tone.ERROR)
-        elif launched > 1:
-            self._notify(f"已在新窗口打开 {launched} 张图片", Tone.SUCCESS)
 
     def report_failure(self, action: str, error: object) -> None:
         """视图侧失败（文件对话框抛错等）转成回执：文案拼装仍在本层。"""
@@ -597,30 +585,6 @@ class ViewerViewModel:
         )
 
     # ==================================================================
-    # 诊断
-    # ==================================================================
-    async def show_service_report(self) -> None:
-        try:
-            report = await self._runner.run(self._viewer.service_report)
-        except Exception as exc:
-            self._set(
-                dialog=DialogRequest(
-                    kind=DialogKind.SERVICE_REPORT,
-                    heading="共享缓存状态",
-                    message=f"读取失败：{exc}",
-                )
-            )
-            return
-        self._set(
-            dialog=DialogRequest(
-                kind=DialogKind.SERVICE_REPORT,
-                heading="共享缓存状态",
-                message=format_service_report(report),
-                selectable=True,
-            )
-        )
-
-    # ==================================================================
     # 对话框生命周期
     # ==================================================================
     def confirm(self) -> None:
@@ -649,7 +613,7 @@ class ViewerViewModel:
     # 内部：加载与状态拼装
     # ==================================================================
     async def _load(self) -> None:
-        """打开 / 翻页后的完整加载：渲染当前帧 + 预热邻居 + 补全目录。"""
+        """打开 / 翻页后的完整加载：渲染当前帧 + 预加载邻居 + 补全目录。"""
         self._generation += 1
         generation = self._generation
         image = await self._runner.run(self._viewer.load_current)
@@ -695,7 +659,6 @@ class ViewerViewModel:
         """把一帧新画面写进状态：几何重新夹取、元信息刷新、倍率重算。"""
         self._info = self._viewer.info()
         self._frame = self._viewer.frame
-        self._shared = image.shared
         image_size = ViewSize.of(image.width, image.height)
         view = clamp_pan(self._state.view, image_size, self._state.viewport)
         self._set(
@@ -718,7 +681,6 @@ class ViewerViewModel:
         """没有可显示的画面：清掉 src 并把状态栏留白。"""
         self._info = self._viewer.info()
         self._frame = 0
-        self._shared = False
         self._set(
             src=None,
             image_size=ViewSize(),
@@ -744,5 +706,4 @@ class ViewerViewModel:
             state.viewport,
             frame=self._frame,
             image_size=image_size if image_size is not None else state.image_size,
-            shared=self._shared,
         )

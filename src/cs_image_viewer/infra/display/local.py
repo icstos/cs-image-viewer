@@ -1,8 +1,7 @@
-"""本进程解码器 —— ``DisplayProvider`` 的本地实现。
+"""本地解码器 —— ``DisplayProvider`` 的实现。
 
 它只做技术活：把文件变成第一帧可上屏的 data URI、读出图头、逐帧取值、导出。
 **不持有业务状态**：当前看第几张、往哪边翻、旋转过几次，全部在 ``service`` 层。
-因此它没有 index、没有「当前文件」这类字段，任何一次调用都可以独立复算。
 
 三处值得记住的取舍：
 
@@ -18,6 +17,7 @@ from __future__ import annotations
 
 import io
 from collections import OrderedDict
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -70,7 +70,7 @@ class LocalDisplay:
         self._last_error: str = ""
 
     # ------------------------------------------------------------------
-    # 端口：探测 / 显示 / 帧 / 目录 / 预热 / 导出 / 统计
+    # 端口：探测 / 显示 / 帧 / 目录 / 预加载 / 导出
     # ------------------------------------------------------------------
 
     def probe(self, path: Path) -> ImageProbe:
@@ -138,10 +138,10 @@ class LocalDisplay:
         """目录内的图片（自然排序）；不可读时返回空列表。"""
         return list_images(folder)
 
-    def preload(self, paths: tuple[Path, ...] | list[Path], transform: Transform) -> None:
+    def preload(self, paths: Sequence[Path], transform: Transform) -> None:
         """打开但**不编码**：编码在真正显示时做，省掉无用的 CPU。
 
-        预热的价值在「句柄已开、像素已解压」，切过去只差编码这一步；
+        预加载的价值在「句柄已开、像素已解压」，切过去只差编码这一步；
         提前编码反而会让预加载把磁盘写满。
         """
         for path in paths:
@@ -156,10 +156,6 @@ class LocalDisplay:
             imaging.apply_transform(image, transform.rotation, transform.flip_h, transform.flip_v),
             out,
         )
-
-    def stats(self) -> dict[str, Any] | None:
-        """本地解码没有服务可报；返回 ``None`` 让上层显示「未启用共享缓存」。"""
-        return None
 
     def error_text(self) -> str:
         """最近一次失败的原因（用户可读）；没有失败时为空串。"""

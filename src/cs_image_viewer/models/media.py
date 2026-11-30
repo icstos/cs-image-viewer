@@ -71,16 +71,11 @@ class ImageProbe:
 
 @dataclass(frozen=True, slots=True)
 class DisplayImage:
-    """一帧可直接上屏的数据（data URI + 渲染尺寸）。
-
-    ``shared=True`` 表示这一帧直接来自共享缓存，本进程没有解码 —— 状态栏的
-    「缓存」标记与诊断文案都读这一个字段，不再各自去问底层。
-    """
+    """一帧可直接上屏的数据（data URI + 渲染尺寸）。"""
 
     src: str
     width: int
     height: int
-    shared: bool = False
 
 
 @dataclass(frozen=True, slots=True)

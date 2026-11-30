@@ -227,13 +227,6 @@ def build_app(
                 elif request is RequestKind.PICK_FOLDER:
                     folder = await dialog.pick_directory(title="打开文件夹")
                     _submit_pick([folder] if folder else None)
-                elif request is RequestKind.PICK_MANY:
-                    picked = await dialog.pick_files(
-                        title="在新窗口打开图片",
-                        extensions=list(vm.supported_extensions()),
-                        multiple=True,
-                    )
-                    _submit_pick(picked)
                 elif request is RequestKind.SAVE_FRAME:
                     target = await dialog.save_file(
                         title="导出当前帧",

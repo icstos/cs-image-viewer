@@ -53,7 +53,6 @@ KEY_BINDINGS: dict[str, Action] = {
 CTRL_BINDINGS: dict[tuple[bool, str], Action] = {
     (False, "o"): Action.OPEN_FILE,
     (True, "o"): Action.OPEN_FOLDER,
-    (False, "n"): Action.OPEN_NEW_WINDOW,      # 在新窗口打开（共享缓存）
     (False, "0"): Action.FIT_WINDOW,           # 适应窗口
     (False, "1"): Action.ACTUAL_SIZE,          # 1:1 原始大小
     (False, "e"): Action.EXPORT_FRAME,         # 导出当前帧

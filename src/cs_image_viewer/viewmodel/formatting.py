@@ -1,4 +1,4 @@
-"""文案排版 —— 状态、数字、诊断文本的**唯一**拼装处。
+"""文案排版 —— 状态与数字的**唯一**拼装处。
 
 为什么把它从数据层与渲染层里分出来：
 
@@ -14,10 +14,10 @@
 
 from __future__ import annotations
 
-from ..models import ImageInfo, ServiceReport, StatusSnapshot, ViewSize, ViewTransform
+from ..models import ImageInfo, StatusSnapshot, ViewSize, ViewTransform
 from ..models.geometry import compute_scale
 
-__all__ = ["format_service_report", "format_size", "format_status", "format_zoom"]
+__all__ = ["format_size", "format_status", "format_zoom"]
 
 
 def format_size(num_bytes: int) -> str:
@@ -53,7 +53,6 @@ def format_status(
     *,
     frame: int = 0,
     image_size: ViewSize | None = None,
-    shared: bool = False,
 ) -> StatusSnapshot:
     """把元信息与视图状态算成三段式状态栏文案（纯函数）。
 
@@ -63,7 +62,6 @@ def format_status(
         viewport: 可视区尺寸。
         frame: 动图当前帧（0 基）。
         image_size: 渲染尺寸；默认取 ``info`` 的原始尺寸。
-        shared: 这一帧是否直接来自共享缓存（状态栏的「缓存」标记）。
     """
     if not info.has_image:
         return StatusSnapshot()
@@ -73,42 +71,5 @@ def format_status(
     detail = f"{info.width}×{info.height} · {format_size(info.size_bytes)}"
     if info.frames > 1:
         detail += f" · 动图 {frame + 1}/{info.frames}帧"
-    if shared:
-        detail += " · 缓存"
     position = f"{info.index} / {info.total} · {format_zoom(view, size, viewport)}"
     return StatusSnapshot(info.name, detail, position)
-
-
-def format_service_report(report: ServiceReport) -> str:
-    """把共享缓存体检排成弹窗里的多行文本（纯函数）。
-
-    信息密度按「先看角色、再看容量、最后看命中」排；末行留一句人话解释状态栏
-    的「缓存」标记，让诊断结果自己说明该怎么读。
-    """
-    if report.note:
-        return report.note
-    blobs = report.blobs
-    cache_line = (
-        f"磁盘缓存：{blobs.count} 个 · {format_size(blobs.bytes)}"
-        f"（上限 {format_size(blobs.limit_bytes)}）"
-    )
-    lines = [
-        f"角色：{report.role}",
-        f"服务进程：pid {report.pid or '-'}",
-        f"连接：{report.backend}",
-        "",
-        cache_line,
-        f"命中 {blobs.hits} 次 · 未命中 {blobs.misses} 次",
-    ]
-    rate = blobs.hit_rate
-    if rate >= 0:
-        lines.append(f"命中率：{rate}%")
-    if report.decoded.entries:
-        lines.append(f"解码缓存：{report.decoded.entries} 张 · {report.decoded.megapixels} MP")
-    lines += [
-        f"预加载：完成 {report.preload_done} · 排队 {report.pending}",
-    ]
-    if report.error:
-        lines += ["", f"错误：{report.error}"]
-    lines += ["", "状态栏出现「缓存」= 这一帧直接读自共享缓存，本窗口没有解码。"]
-    return "\n".join(lines)

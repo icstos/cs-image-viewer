@@ -19,7 +19,7 @@ from collections.abc import Callable, Coroutine, Sequence
 from pathlib import Path
 from typing import Any, Protocol, TypeVar, runtime_checkable
 
-from ..models import DisplayImage, ImageInfo, ServiceReport
+from ..models import DisplayImage, ImageInfo
 
 __all__ = ["BackgroundRunner", "TaskScheduler", "ViewerFacade"]
 
@@ -136,13 +136,6 @@ class ViewerFacade(Protocol):
         ...
 
     def uninstall_association(self) -> None:
-        ...
-
-    # 诊断 / 多窗口
-    def service_report(self) -> ServiceReport:
-        ...
-
-    def open_in_new_windows(self, paths: Sequence[Path]) -> int:
         ...
 
     def close(self) -> None:

@@ -68,8 +68,6 @@ def build_sections(state: ViewerState) -> tuple[ui.MenuSection, ...]:
         _item(Action.OPEN_FILE, "打开图片", icon=ui.Icons.IMAGE_OUTLINED, shortcut="Ctrl+O"),
         _item(Action.OPEN_FOLDER, "打开文件夹", icon=ui.Icons.FOLDER_OPEN,
               shortcut="Ctrl+Shift+O"),
-        _item(Action.OPEN_NEW_WINDOW, "在新窗口打开", icon=ui.Icons.OPEN_IN_NEW,
-              shortcut="Ctrl+N"),
         _submenu(
             "assoc", "文件关联",
             _item(Action.ASSOC_INSTALL, "注册为图片打开方式", icon=ui.Icons.LINK),
@@ -127,7 +125,6 @@ def build_sections(state: ViewerState) -> tuple[ui.MenuSection, ...]:
         _item(Action.ZOOM_IN, "放大", icon=ui.Icons.ZOOM_IN, shortcut="+"),
         _item(Action.ZOOM_OUT, "缩小", icon=ui.Icons.ZOOM_OUT, shortcut="-"),
         _item(Action.FULLSCREEN, "全屏", icon=ui.Icons.FULLSCREEN, shortcut="F", divider=True),
-        _item(Action.SERVICE_STATUS, "共享缓存状态…", icon=ui.Icons.MEMORY),
     ))
 
     return file_menu, play_menu, edit_menu, view_menu

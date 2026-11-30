@@ -75,7 +75,6 @@ class RequestKind(StrEnum):
 
     PICK_FILE = "pick_file"
     PICK_FOLDER = "pick_folder"
-    PICK_MANY = "pick_many"
     SAVE_FRAME = "save_frame"
 
 
@@ -86,7 +85,6 @@ class DialogKind(StrEnum):
     DELETE = "delete"
     ASSOCIATION = "association"
     ASSOCIATION_STATUS = "association_status"
-    SERVICE_REPORT = "service_report"
 
 
 @dataclass(frozen=True, slots=True)

@@ -8,7 +8,7 @@ PIL、不认识 socket、不认识注册表，也不认识 ``send2trash``。它�
 这样做的直接收益：
 
 * **可测**：写一个 20 行的假 provider 就能测全部业务规则，不需要磁盘、不需要图；
-* **可换**：共享缓存换成别的机制、回收站换成别的实现，service 一行不改；
+* **可换**：解码器换成别的机制、回收站换成别的实现，service 一行不改；
 * **可查**：一个文件的 Protocol 就是「service 到底依赖哪些外部能力」的清单。
 
 .. note::
@@ -21,7 +21,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from pathlib import Path
-from typing import Any, Protocol, runtime_checkable
+from typing import Protocol, runtime_checkable
 
 from ..models import DisplayImage, ImageProbe, Transform
 
@@ -30,7 +30,6 @@ __all__ = [
     "DisplayProvider",
     "FileTrash",
     "PlatformInfo",
-    "ProcessLauncher",
 ]
 
 
@@ -38,9 +37,8 @@ __all__ = [
 class DisplayProvider(Protocol):
     """把「一张图」变成「一帧可以上屏的数据」，外加几项相关查询。
 
-    实现方可以是本地解码器，也可以是走共享缓存的跨进程实现；无论如何，
     **它不持有业务状态**（当前第几张、翻页方向都不关它的事），因此每个方法
-    都可以独立调用、独立缓存、独立降级。
+    都可以独立调用。
     """
 
     def probe(self, path: Path) -> ImageProbe:
@@ -60,15 +58,11 @@ class DisplayProvider(Protocol):
         ...
 
     def preload(self, paths: Sequence[Path], transform: Transform) -> None:
-        """预热若干张（后台进行，失败无所谓）。"""
+        """预加载若干张（后台进行，失败无所谓）。"""
         ...
 
     def export(self, path: Path, out: Path, transform: Transform, frame: int) -> None:
         """把某帧按当前变换导出为 PNG。"""
-        ...
-
-    def stats(self) -> dict[str, Any] | None:
-        """共享缓存的健康数据；没有共享能力时返回 ``None``。"""
         ...
 
     def error_text(self) -> str:
@@ -114,13 +108,4 @@ class PlatformInfo(Protocol):
 
     def executable(self) -> Path | None:
         """当前可执行文件；打包态是那个 exe，开发态是解释器。"""
-        ...
-
-
-@runtime_checkable
-class ProcessLauncher(Protocol):
-    """另起窗口进程。"""
-
-    def launch(self, paths: Sequence[Path]) -> int:
-        """每个路径起一个窗口，返回真正拉起来的个数。"""
         ...

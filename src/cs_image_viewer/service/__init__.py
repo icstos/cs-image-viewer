@@ -9,10 +9,9 @@
 
 结构：
 
-    ports       ``service`` 需要的外部能力（解码器 / 回收站 / 关联 / 平台 / 拉起进程）
+    ports       ``service`` 需要的外部能力（解码器 / 回收站 / 关联 / 平台）
     gallery     画册：文件夹列表、游标、变换、帧号
     viewer      ``ViewerService``：把画册、解码器与周边能力缝成一组用例
-    diagnostics 服务端裸字典 → :class:`ServiceReport`
 
 单向依赖：``view`` → ``viewmodel`` → ``service`` → ``infra``；本层可以 import
 ``models`` 与 ``.ports``，**不得** import ``infra`` / ``viewmodel`` / ``view``。
@@ -20,25 +19,15 @@
 
 from __future__ import annotations
 
-from .diagnostics import LOCAL_MODE_NOTE, parse_report
 from .gallery import Gallery
-from .ports import (
-    AssociationStore,
-    DisplayProvider,
-    FileTrash,
-    PlatformInfo,
-    ProcessLauncher,
-)
+from .ports import AssociationStore, DisplayProvider, FileTrash, PlatformInfo
 from .viewer import ViewerService
 
 __all__ = [
-    "LOCAL_MODE_NOTE",
     "AssociationStore",
     "DisplayProvider",
     "FileTrash",
     "Gallery",
     "PlatformInfo",
-    "ProcessLauncher",
     "ViewerService",
-    "parse_report",
 ]

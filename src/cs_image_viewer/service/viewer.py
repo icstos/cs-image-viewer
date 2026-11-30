@@ -1,7 +1,7 @@
 """看图的用例编排 —— viewmodel 唯一认识的那张「业务面孔」。
 
 这一层把三件事缝在一起：**画册**（哪一批图、第几张、倒了几下）、**解码器**
-（把当前那张变成一帧）、**周边能力**（回收站、文件关联、另开窗口、诊断）。
+（把当前那张变成一帧）、**周边能力**（回收站、文件关联）。
 它自己不含状态机，也不产生任何界面文案：方法要么返回模型，要么抛异常。
 
 这样分层以后，viewmodel 想「翻到下一张」只需要 ``await runner.run(service.navigate)``
@@ -14,16 +14,9 @@ from __future__ import annotations
 from collections.abc import Sequence
 from pathlib import Path
 
-from ..models import DisplayImage, ImageInfo, ServiceReport, image_suffixes
-from .diagnostics import parse_report
+from ..models import DisplayImage, ImageInfo, image_suffixes
 from .gallery import Gallery
-from .ports import (
-    AssociationStore,
-    DisplayProvider,
-    FileTrash,
-    PlatformInfo,
-    ProcessLauncher,
-)
+from .ports import AssociationStore, DisplayProvider, FileTrash, PlatformInfo
 
 __all__ = ["ViewerService"]
 
@@ -37,13 +30,11 @@ class ViewerService:
         trash: FileTrash,
         association: AssociationStore,
         platform: PlatformInfo,
-        launcher: ProcessLauncher,
     ) -> None:
         self._display = display
         self._trash = trash
         self._association = association
         self._platform = platform
-        self._launcher = launcher
         self._gallery = Gallery(display, trash)
 
     # ------------------------------------------------------------------
@@ -79,10 +70,10 @@ class ViewerService:
         return self._gallery.navigate(delta)
 
     def load_current(self) -> DisplayImage | None:
-        """把当前图片渲染成一帧可上屏数据，并预热前后各一张。
+        """把当前图片渲染成一帧可上屏数据，并预加载前后各一张。
 
         这是「打开 / 翻页」的完整动作：先保证游标指向可解码的图（否则自动跳过），
-        再渲染，最后把邻居交给后台预热。返回 ``None`` 表示这一张打不开。
+        再渲染，最后把邻居交给后台预加载。返回 ``None`` 表示这一张打不开。
         """
         if not self._gallery.has_files:
             return None
@@ -94,14 +85,14 @@ class ViewerService:
         return image
 
     def render_current(self) -> DisplayImage | None:
-        """只渲染（不预热）：动图逐帧走这条，避免每帧都排一次预热。"""
+        """只渲染（不预加载）：动图逐帧走这条，避免每帧都排一次预加载。"""
         path = self._gallery.current
         if path is None:
             return None
         return self._display.display(path, self._gallery.transform, self._gallery.frame)
 
     def preload(self) -> None:
-        """预热前后各一张，让「按下方向键」变成「命中缓存」。"""
+        """提前打开前后各一张，让「按下方向键」少一次磁盘解码。"""
         files = self._gallery.files
         if len(files) <= 1:
             return
@@ -196,18 +187,6 @@ class ViewerService:
 
     def uninstall_association(self) -> None:
         self._association.uninstall()
-
-    # ------------------------------------------------------------------
-    # 诊断 / 多窗口
-    # ------------------------------------------------------------------
-
-    def service_report(self) -> ServiceReport:
-        """共享缓存体检：拿不到共享能力时返回一条「本地模式」说明。"""
-        return parse_report(self._display.stats())
-
-    def open_in_new_windows(self, paths: Sequence[Path]) -> int:
-        """每个路径起一个新窗口进程，返回真正拉起来的个数。"""
-        return self._launcher.launch(paths)
 
     def close(self) -> None:
         """释放解码器持有的句柄与缓存。"""

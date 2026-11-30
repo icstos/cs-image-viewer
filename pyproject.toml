@@ -31,7 +31,6 @@ build = ["flet-cli>=1.0.0"]
 [project.scripts]
 imageviewer = "main:run"
 imageviewer-assoc = "cs_image_viewer.infra.association:main"   # Windows“打开方式”文件关联
-imageviewer-daemon = "cs_image_viewer.infra.shared.daemon:main"  # 常驻共享缓存（无窗口）
 
 [tool.setuptools]
 # src 布局：包位于 src/cs_image_viewer/，main.py 仍在仓库根（flet build 的入口，
@@ -71,7 +70,7 @@ hide_window_on_start = true
 # 启动屏（窗口万一提前显示时的兜底）：深色底 + 深色转圈，
 # 不留任何白色帧。颜色键名见 flet 的 FletBootScreen。
 #
-# bgcolor 必须与 cs_image_viewer/view/design.py 的 C_SURFACE 一致（当前 #141518，
+# bgcolor 必须与 cs_image_viewer/view/design.py 的 C_SURFACE 一致（当前 #17191C，
 # 由 MediaPalette.derive(BRAND_PRIMARY, "dark").surface 推导）。
 # 静态 TOML 没法 import 运行时色表，所以由 tools/layered_smoke.py
 # 的「启动屏底色 = 窗口底色」断言守住，换品牌色时同步改这里。
@@ -80,8 +79,8 @@ hide_window_on_start = true
 name = "flet"
 
 [tool.flet.boot_screen.flet]
-bgcolor_light = "#141518"
-bgcolor_dark = "#141518"
+bgcolor_light = "#17191C"
+bgcolor_dark = "#17191C"
 spinner_color_light = "#3d3d3d"
 spinner_color_dark = "#3d3d3d"
 theme_mode = "dark"

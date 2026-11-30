@@ -2,8 +2,8 @@
 
 为什么不能直接用 `"ImageViewer.exe" "%1"`
 ----------------------------------------------------
-`flet build` 产出的 exe 不是普通的 Python 打包程序，而是 Flutter/Dart 外壳 +
-内嵌 CPython。它的 Dart 入口会把**任何命令行参数**当成“开发模式”的页面地址::
+`flet build` 产出的 exe 是 Flutter/Dart 外壳 + 内嵌 CPython。它的 Dart 入口会把
+**任何命令行参数**当成“开发模式”的页面地址::
 
     // build/flutter/lib/main.dart（flet 构建模板）
     } else if (_args.isNotEmpty && isDesktopPlatform()) {
@@ -14,24 +14,14 @@
 启动页且进程永不退出。也就是说 Windows 标准的 `"app.exe" "%1"` 关联写法在这里
 **必然失败**。
 
-解决办法（本模块）
+解决办法
 ----------------------------------------------------
-关联命令指向一个“启动器”，由它把文件路径写进环境变量 `IMAGEVIEWER_OPEN`，
-再以 **无参数**方式启动 exe（无参数 ⇒ Dart 走生产模式 ⇒ 内嵌 Python 正常启动）。
-应用侧 `main.py::_resolve_start_path()` 按 env → 请求文件 → 命令行参数 的顺序解析。
-
-两条通道**严格二选一**（这是“一次双击只开一个窗口”的关键）：有空闲预热窗口时
-只写请求文件、不启动 exe；否则只写环境变量、不写请求文件。若两条都写，冷启动
-exe（读 env）与刚好上线的预热窗口（读请求文件）会各自打开同一张图，出现重复窗口。
-请求文件的领取由 `dispatch.take_request()` 用原子改名保证并发下只有一个赢家。
+关联命令指向一个“启动器”：它把文件路径写进环境变量 `IMAGEVIEWER_OPEN`，再以
+**无参数**方式启动 exe（无参数 ⇒ Dart 走生产模式 ⇒ 内嵌 Python 正常启动）。
+应用侧 `main.py::_resolve_start_path()` 按 env → 命令行参数的顺序解析。
 
 默认启动器是 wscript 承载的 `.vbs`：无控制台闪窗、零额外依赖、纯 ASCII 内容；
 若系统禁用了 VBScript，可用 `--launcher cmd` 换成 `.cmd`（会有一次控制台闪窗）。
-
-启动器还带一条**极速通道**：先检查 `run/hot-idle` 标记（预热的隐藏窗口待命），
-有效就只写打开请求、不启动 exe —— 由那个已装配好的窗口领单并显示，双击响应
-从冷启动 ~0.78s 降到 ~0.2s。标记失效（首次运行 / 窗口池未就绪）时才照旧冷启动。
-预热池由常驻主进程维护（`CSIV_HOT_POOL=0` 可关闭）。.protocol 见 infra/dispatch.py。
 
 **exe 叫什么名字都可以**：启动器脚本里不出现 exe 名称，exe 全路径只写进同目录的
 `app-exe.txt`（vbs 模式 = UTF-16，cmd 模式 = UTF-8 + `chcp 65001`），因此
@@ -78,8 +68,7 @@ from .._paths import repo_root
 # 常量
 # ---------------------------------------------------------------------------
 OPEN_ENV = "IMAGEVIEWER_OPEN"  # 启动器 → 应用 的环境变量通道（与 main.py 保持一致）
-LAUNCHER_DIR_NAME = "ImageViewer"  # %LOCALAPPDATA%\ImageViewer：启动器与请求文件的稳定落点
-REQUEST_FILE = "open-request.txt"  # 启动器 → 应用 的兜底请求文件（短时效）
+LAUNCHER_DIR_NAME = "ImageViewer"  # %LOCALAPPDATA%\ImageViewer：启动器的稳定落点
 PROGID = "ImageViewer.Image"
 FRIENDLY_NAME = "ImageViewer"
 TYPE_NAME = "ImageViewer 图片"
@@ -90,14 +79,6 @@ CLASSES = r"Software\Classes"
 LAUNCHER_VBS = "imageviewer-open.vbs"
 LAUNCHER_CMD = "imageviewer-open.cmd"
 EXE_CONFIG = "app-exe.txt"  # 记录 exe 全路径：vbs 模式用 UTF-16，cmd 模式用系统 ANSI
-
-# 预热窗口探测（与 infra/dispatch.py、infra/paths.py 的常量保持一致；
-# 由 tools/layered_smoke.py 断言同步，防止一边改名另一边静默失效）
-HOT_IDLE_FILE = "hot-idle"     # == dispatch.IDLE_FILE
-RUN_DIR_NAME = "run"           # == paths.run_dir() 相对 app_dir 的名字
-HOT_IDLE_MAX_AGE = 8           # 秒 == dispatch.IDLE_MAX_AGE
-HOT_WAIT_STEPS = 8             # 投递后等待领单的轮询次数
-HOT_WAIT_MS = 50               # 每次等待毫秒数（总 400ms 上限）
 
 # 打包产物可能的文件名（pyproject 的 [tool.flet.windows].artifact 决定）
 EXE_CANDIDATES = ("ImageViewer.exe", "cs-image-viewer.exe", "imageviewer.exe")
@@ -120,21 +101,15 @@ _FALLBACK_EXTS = (
 # ---------------------------------------------------------------------------
 VBS_TEMPLATE = """' ImageViewer -- "Open with" launcher (auto-generated, do not edit)
 '
-' Why this file exists: the exe built by `flet build` is a Flutter/Dart shell
-' whose Dart entrypoint treats ANY command-line argument as a "developer mode"
-' page URL:
-'     if (_args.isNotEmpty && isDesktopPlatform()) { pageUrl = _args[0]; }
-' So `<exe> "D:\\a.jpg"` never starts the embedded Python program (the window
-' just hangs on the boot screen). Windows file associations can only forward the
-' selected file on the command line, so this launcher hands it over through the
-' $open_env environment variable (plus a short-lived request file as a fallback)
-' and starts the exe with NO arguments -- no arguments means production mode,
-' which is the only mode where Python actually runs.
+' The exe built by `flet build` is a Flutter/Dart shell whose Dart entrypoint
+' treats ANY command-line argument as a "developer mode" page URL. Passing the
+' selected file on the command line therefore never starts the embedded Python
+' program. This launcher writes the path into $open_env and starts the exe with
+' NO arguments, so production mode runs normally.
 '
-' The application path is read from $exe_config instead of being embedded below:
-' that keeps this script pure ASCII, so the exe may carry any name -- including
-' non-ASCII ones such as Chinese. TristateTrue (-1) makes WSH decode that file
-' as UTF-16, which round-trips any Windows path losslessly.
+' The exe path is read from $exe_config instead of being embedded here, so this
+' script stays pure ASCII and the exe may carry any name (including Chinese).
+' TristateTrue (-1) makes WSH decode that UTF-16 config losslessly.
 '
 ' This file lives in a stable folder (%LOCALAPPDATA%\\$launcher_dir) rather than
 ' inside the build output, so rebuilding the app does not break the association.
@@ -142,8 +117,7 @@ VBS_TEMPLATE = """' ImageViewer -- "Open with" launcher (auto-generated, do not 
 '     py -3.12 -m cs_image_viewer.infra.association install
 Option Explicit
 
-Dim fso, sh, env, target, here, cfgPath, exePath, reqDir, reqFile, stream
-Dim runDir, idleFile, idleAge, hotReady, i
+Dim fso, sh, env, target, here, cfgPath, exePath
 
 Set fso = CreateObject("Scripting.FileSystemObject")
 Set sh  = CreateObject("WScript.Shell")
@@ -169,59 +143,21 @@ If exePath = "" Or Not fso.FileExists(exePath) Then
     WScript.Quit 1
 End If
 
-reqDir = sh.ExpandEnvironmentStrings("%LOCALAPPDATA%") & "\\$launcher_dir"
-runDir = fso.BuildPath(reqDir, "$run_dir_name")
-idleFile = fso.BuildPath(runDir, "$hot_idle")
-
-' Decide the route FIRST, before writing any channel. A warm (hidden, fully
-' initialized) window watches the request file; a cold exe reads $open_env.
-' Writing BOTH channels would let a cold start racing with a warm window that
-' is just coming online open the SAME image twice -- two windows per double-click.
-' Exactly ONE channel is written, chosen by the idle marker below. The marker
-' carries a heartbeat mtime; a stale marker means the warm window died or was
-' promoted, so we fall back to a normal cold start.
-hotReady = False
 If target <> "" Then
-    On Error Resume Next
-    If fso.FileExists(idleFile) Then
-        idleAge = DateDiff("s", fso.GetFile(idleFile).DateLastModified, Now)
-        If idleAge >= 0 And idleAge <= $idle_max_age Then hotReady = True
-    End If
-    On Error GoTo 0
-End If
-
-If target <> "" Then
-    If hotReady Then
-        ' Warm route: hand off via the request file ONLY, then quit -- no new
-        ' Dart/exe startup. The standing-by window claims it and shows itself.
-        If Not fso.FolderExists(reqDir) Then fso.CreateFolder(reqDir)
-        reqFile = fso.BuildPath(reqDir, "$request_file")
-        ' True = overwrite, True = Unicode (UTF-16LE with BOM), read back by the app
-        Set stream = fso.CreateTextFile(reqFile, True, True)
-        stream.Write target
-        stream.Close
-        WScript.Quit 0
-    Else
-        ' COLD_PATH_NO_REQUEST: cold route writes the environment variable ONLY.
-        ' Never write $request_file here -- a warm window coming online in this
-        ' instant would claim it too and open a duplicate window for the image.
-        Set env = sh.Environment("PROCESS")
-        env("$open_env") = target
-    End If
+    Set env = sh.Environment("PROCESS")
+    env("$open_env") = target
 End If
 
 ' 1 = normal window, False = do not wait for the app to exit.
-' Chr(34) is used instead of doubled quote characters: it survives any
-' encoding round-trip and still handles paths containing spaces.
+' Chr(34) avoids doubled quotes and still handles paths containing spaces.
 sh.Run Chr(34) & exePath & Chr(34), 1, False
 """
 
 CMD_TEMPLATE = """@echo off
 rem ImageViewer -- "Open with" launcher (auto-generated, do not edit).
 rem See $vbs for why the file path is forwarded through $open_env instead of a
-rem command-line argument. `set` + `start` is plain Win32 env inheritance, so no
-rem request file is needed here; the only downside of this variant is the brief
-rem console window it flashes.
+rem command-line argument. `set` + `start` is plain Win32 env inheritance; the
+rem only downside of this variant is the brief console window it flashes.
 rem
 rem The application path lives in $exe_config and this script stays pure ASCII,
 rem so any exe name works -- `chcp 65001` makes cmd decode the UTF-8 config
@@ -380,11 +316,7 @@ def write_launcher(launcher_dir: Path, exe: Path, mode: str = "vbs") -> Path:
         text = Template(VBS_TEMPLATE).substitute(
             exe_config=EXE_CONFIG,
             open_env=OPEN_ENV,
-            request_file=REQUEST_FILE,
             launcher_dir=LAUNCHER_DIR_NAME,
-            run_dir_name=RUN_DIR_NAME,
-            hot_idle=HOT_IDLE_FILE,
-            idle_max_age=HOT_IDLE_MAX_AGE,
         )
 
     # write_bytes 避免 Windows 文本模式的换行转换：write_text 会把 \n 变成

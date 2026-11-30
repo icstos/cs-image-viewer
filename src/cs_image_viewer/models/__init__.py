@@ -6,8 +6,7 @@
 
 * 想知道「窗口上一共有哪些状态」→ :class:`ViewerState`；
 * 想知道「一个视图变换是什么」→ :mod:`cs_image_viewer.models.geometry`；
-* 想知道「用户能触发哪些意图」→ :class:`Action`；
-* 想知道「共享缓存体检报告长什么样」→ :class:`ServiceReport`。
+* 想知道「用户能触发哪些意图」→ :class:`Action`。
 
 约定：这里**没有**文件 IO、没有控件、没有网络、没有全局可变状态。任何需要
 「读一次磁盘」「开一个窗口」的东西都属于 ``infra``。
@@ -22,7 +21,6 @@ from .actions import (
     Action,
     interval_action,
 )
-from .diagnostics import BlobStats, DecodeStats, ServiceReport
 from .formats import (
     IMAGE_EXTS,
     RAW_EXTS,
@@ -78,8 +76,6 @@ __all__ = [
     "SLIDESHOW_INTERVALS",
     "ZOOM_STEP",
     "Action",
-    "BlobStats",
-    "DecodeStats",
     "DialogKind",
     "DialogRequest",
     "DisplayImage",
@@ -88,7 +84,6 @@ __all__ = [
     "Notice",
     "RequestKind",
     "ScrollIntent",
-    "ServiceReport",
     "StatusSnapshot",
     "Tone",
     "Transform",

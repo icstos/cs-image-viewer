@@ -57,11 +57,7 @@ from cs_image_viewer.view import bars, canvas, design, dialogs, glass, keymap, k
 from cs_image_viewer.view.app import build_app
 from cs_image_viewer.view.viewport import ImageViewport
 from cs_image_viewer.viewmodel import ViewerViewModel
-from cs_image_viewer.viewmodel.formatting import (
-    format_service_report,
-    format_size,
-    format_status,
-)
+from cs_image_viewer.viewmodel.formatting import format_size, format_status
 
 PASS = 0
 FAIL: list[str] = []
@@ -130,9 +126,6 @@ class FakeProvider:
     def export(self, path: Path, out: Path, transform: M.Transform, frame: int) -> None:
         self.exported.append(str(out))
 
-    def stats(self) -> dict | None:
-        return None
-
     def error_text(self) -> str:
         return self._error
 
@@ -174,16 +167,6 @@ class StubPlatform:
 
     def executable(self) -> Path | None:
         return self._exe
-
-
-class StubLauncher:
-    def __init__(self, ok: bool = True) -> None:
-        self.launched: list[str] = []
-        self._ok = ok
-
-    def launch(self, paths: Sequence[Path]) -> int:
-        self.launched.extend(str(path) for path in paths)
-        return len(paths) if self._ok else 0
 
 
 class SyncRunner:
@@ -497,8 +480,7 @@ def _view_model(files: Sequence[tuple[str, int, int, int]] = (),
     for name, width, height, frames in files:
         provider.add(name, width, height, frames)
     _touch(*[name for name, *_ in files])
-    service = ViewerService(provider, FakeTrash(), StubAssociation(),
-                            StubPlatform(), StubLauncher())
+    service = ViewerService(provider, FakeTrash(), StubAssociation(), StubPlatform())
     scheduler = RecordingScheduler()
     vm = ViewerViewModel(service, SyncRunner(), scheduler, start_path=start)
     return vm, service, scheduler
@@ -515,8 +497,6 @@ def check_viewmodel() -> None:
     check("右段含页码与倍率", "3 / 12" in snap.position and "%" in snap.position)
     check("有图标记", snap.has_image)
     check("空元信息整条留白", format_status(M.ImageInfo(), G.ViewTransform(), viewport) == M.StatusSnapshot())
-    check("缓存标记只在命中时出现",
-          "缓存" in format_status(info, G.ViewTransform(), viewport, shared=True).detail)
     check("动图写帧号",
           "动图 2/5帧" in format_status(
               M.ImageInfo(name="a.gif", width=10, height=10, size_bytes=1, index=1, total=1, frames=5),
@@ -525,19 +505,6 @@ def check_viewmodel() -> None:
     check("1:1 文案写 100%",
           format_status(info, G.ViewTransform(mode="actual"), viewport).position.endswith("100%"))
     check("体积格式化", format_size(2 * 1024 * 1024) == "2.0 MB")
-
-    check("无数据诊断有兜底", format_service_report(M.ServiceReport()) != "")
-    check("本地模式只写一句人话",
-          format_service_report(M.ServiceReport(note="本地模式")) == "本地模式")
-    report = M.ServiceReport(
-        role="窗口进程", backend="127.0.0.1:1", pid=42,
-        blobs=M.BlobStats(count=4, bytes=1024, limit_bytes=2048, hits=3, misses=1),
-        decoded=M.DecodeStats(entries=2, megapixels=6), pending=1, preload_done=5,
-    )
-    text = format_service_report(report)
-    check("诊断含命中率", "命中率：75%" in text, text)
-    check("诊断末行解释缓存标记", "缓存" in text.splitlines()[-1])
-    check("诊断含预加载统计", "完成 5" in text)
 
     # —— 意图分发 ——
     vm, service, scheduler = _view_model([
@@ -550,7 +517,7 @@ def check_viewmodel() -> None:
         check("启动后出图", vm.state.src is not None)
         check("启动后状态栏有页码", "/ 3" in vm.state.status.position, vm.state.status.position)
         check("启动后出现翻页箭头", vm.state.show_nav)
-        check("预热交给解码器", bool(service._display.preloaded))  # noqa: SLF001
+        check("前后各一张已交给解码器", bool(service._display.preloaded))  # noqa: SLF001
 
         await vm.goto(1)
         check("翻页换图", vm.state.status.name == "c.jpg", vm.state.status.name)
@@ -594,10 +561,6 @@ def check_viewmodel() -> None:
               and vm.state.dialog.kind is M.DialogKind.ASSOCIATION_STATUS
               and vm.state.dialog.selectable)
         vm.dismiss()
-        vm.dispatch(M.Action.SERVICE_STATUS)
-        await scheduler.drain()
-        check("缓存状态弹窗有内容",
-              vm.state.dialog is not None and bool(vm.state.dialog.message))
 
         # —— 手势 ——
         geometry_vm, _, _ = _view_model([("big.jpg", 4000, 3000, 1)],
@@ -769,9 +732,9 @@ def check_wiring() -> None:
     check("窗口隐藏启动仍开启",
           data["tool"]["flet"]["app"]["hide_window_on_start"] is True)
     scripts = data["project"]["scripts"]
-    check("控制台脚本指向新入口",
-          scripts["imageviewer"] == "main:run"
-          and scripts["imageviewer-daemon"] == "cs_image_viewer.infra.shared.daemon:main",
+    check("控制台脚本只有启动与关联",
+          scripts == {"imageviewer": "main:run",
+                      "imageviewer-assoc": "cs_image_viewer.infra.association:main"},
           str(scripts))
 
     # src 布局：包必须在 src/ 下被发现，同时根 main.py 不能被 package-dir 漏掉
@@ -791,8 +754,7 @@ def check_wiring() -> None:
 
     provider = FakeProvider()
     provider.add("a.jpg")
-    concrete = ViewerService(provider, FakeTrash(), StubAssociation(),
-                             StubPlatform(), StubLauncher())
+    concrete = ViewerService(provider, FakeTrash(), StubAssociation(), StubPlatform())
     check("ViewerService 满足 ViewerFacade", isinstance(concrete, ViewerFacade))
     check("服务层导出端口协议",
           service_pkg.DisplayProvider is DisplayProvider and service_pkg.FileTrash is FileTrash)
@@ -815,6 +777,25 @@ def check_wiring() -> None:
           "sys.path.insert(0, str(_SRC))" in main_source
           and '(_SRC / "cs_image_viewer").is_dir()' in main_source)
     check("路径出口唯一（_paths）", (SRC / PACKAGE / "_paths.py").is_file())
+
+    # 常规看图应用只跑一个窗口进程：这些模块一旦被重新引入，自检立刻拦下。
+    gone = (
+        "infra/shared", "infra/procs.py", "infra/dispatch.py", "infra/display/shared.py",
+        "service/diagnostics.py", "models/diagnostics.py",
+    )
+    check("无进程/共享缓存模块残留",
+          not any((SRC / PACKAGE / name).exists() for name in gone))
+    check("模型与动作表不含跨进程能力",
+          "shared" not in M.DisplayImage.__dataclass_fields__
+          and not ({"OPEN_NEW_WINDOW", "SERVICE_STATUS"} & {a.name for a in M.Action}))
+
+    from cs_image_viewer.infra import association
+
+    check("文件关联启动器只走环境变量",
+          association.OPEN_ENV == "IMAGEVIEWER_OPEN"
+          and "$open_env" in association.VBS_TEMPLATE
+          and "hot-idle" not in association.VBS_TEMPLATE
+          and "open-request" not in association.VBS_TEMPLATE)
 
 
 def main() -> int:
