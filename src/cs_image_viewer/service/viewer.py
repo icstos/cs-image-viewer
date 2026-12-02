@@ -32,7 +32,6 @@ class ViewerService:
         platform: PlatformInfo,
     ) -> None:
         self._display = display
-        self._trash = trash
         self._association = association
         self._platform = platform
         self._gallery = Gallery(display, trash)

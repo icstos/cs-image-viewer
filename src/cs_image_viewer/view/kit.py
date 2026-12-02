@@ -142,24 +142,6 @@ _TONES: dict[Tone, ui.StyleType] = {
 
 
 def toast(page: ui.Page, message: str, *, tone: Tone = Tone.INFO, seconds: float = 2.5) -> None:
-    """一次性回执：cs-ui 的顶部居中 Message，同款可合并、自动消失。
-
-    浮层宿主不可用时降级到 SnackBar —— 提示可以换位置，但不能丢：打开文件失败、
-    导出完成这类回执是用户判断「刚才那下有没有生效」的唯一依据。
-    """
-    style = _TONES.get(Tone(tone), ui.StyleType.INFO)
-    try:
-        ui.Message(message, style_type=style, duration=int(seconds * 1000)).show(page)
-        return
-    except Exception:
-        pass
-    try:
-        page.show_dialog(
-            ui.SnackBar(
-                content=text(message, max_lines=None),
-                bgcolor=D.C_PANEL,
-                duration=ui.Duration(seconds=seconds),
-            )
-        )
-    except Exception:
-        pass
+    """一次性回执：顶部居中 Message，同款可合并、自动消失。"""
+    style = _TONES.get(tone, ui.StyleType.INFO)
+    ui.Message(message, style_type=style, duration=int(seconds * 1000)).show(page)

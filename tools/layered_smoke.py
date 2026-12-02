@@ -203,11 +203,6 @@ class RecordingScheduler:
     def loops(self) -> list:
         return [coro for coro in self.pending if coro.cr_code.co_name in self.LOOPS]
 
-    def clear_loops(self) -> None:
-        for coro in self.loops():
-            coro.close()
-            self.pending.remove(coro)
-
     async def drain(self) -> None:
         while True:
             work = next(
@@ -655,6 +650,10 @@ def check_view() -> None:
     check("键位：裸数字不触发", keymap.match_key("1") is None)
     check("键位：可识别键全覆盖",
           set(keymap.KEY_BINDINGS.values()) <= set(M.Action))
+    obsolete_keys = {"pgdn", "pgup", "↑", "↓", "←", "→", "esc", "del"}
+    kit_source = (SRC / PACKAGE / "view" / "kit.py").read_text(encoding="utf-8")
+    check("无旧版提示/按键别名",
+          "SnackBar" not in kit_source and not (obsolete_keys & set(keymap.KEY_BINDINGS)))
 
     bar = bars.build_menu_bar(sections, lambda action: None)
     check("菜单栏高度取自设计层", bar.height == design.MENU_H)
@@ -779,12 +778,10 @@ def check_wiring() -> None:
           all((SRC / PACKAGE / layer).is_dir() for layer in layers))
 
     from cs_image_viewer import service as service_pkg
-    from cs_image_viewer.viewmodel.ports import ViewerFacade
 
     provider = FakeProvider()
     provider.add("a.jpg")
-    concrete = ViewerService(provider, FakeTrash(), StubAssociation(), StubPlatform())
-    check("ViewerService 满足 ViewerFacade", isinstance(concrete, ViewerFacade))
+    ViewerService(provider, FakeTrash(), StubAssociation(), StubPlatform())
     check("服务层导出端口协议",
           service_pkg.DisplayProvider is DisplayProvider and service_pkg.FileTrash is FileTrash)
 

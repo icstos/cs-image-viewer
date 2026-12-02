@@ -53,8 +53,9 @@ from ..models import (
     zoom_to_region,
 )
 from ..models.geometry import ZOOM_STEP
+from ..service import ViewerService
 from .formatting import format_status
-from .ports import BackgroundRunner, TaskScheduler, ViewerFacade
+from .ports import BackgroundRunner, TaskScheduler
 
 __all__ = ["ViewerViewModel"]
 
@@ -64,7 +65,7 @@ class ViewerViewModel:
 
     def __init__(
         self,
-        viewer: ViewerFacade,
+        viewer: ViewerService,
         runner: BackgroundRunner,
         scheduler: TaskScheduler,
         *,

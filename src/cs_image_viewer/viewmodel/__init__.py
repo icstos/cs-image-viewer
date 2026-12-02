@@ -1,6 +1,6 @@
 """视图模型层 —— 界面状态与用户意图，**纯 Python，不认识 UI 框架**。
 
-    ports       ``viewmodel`` 需要的外部能力（后台执行、协程调度）+ 它眼里的 service
+    ports       ``viewmodel`` 需要的外部能力（后台执行、协程调度）
     formatting  状态栏与数字的拼装（唯一的一处文案排版）
     viewer_vm   ``ViewerViewModel``：持有 :class:`ViewerState`，处理全部意图
 
@@ -14,13 +14,12 @@ import ``infra`` / ``view``，也不得触碰任何控件对象。
 from __future__ import annotations
 
 from .formatting import format_size, format_status, format_zoom
-from .ports import BackgroundRunner, TaskScheduler, ViewerFacade
+from .ports import BackgroundRunner, TaskScheduler
 from .viewer_vm import ViewerViewModel
 
 __all__ = [
     "BackgroundRunner",
     "TaskScheduler",
-    "ViewerFacade",
     "ViewerViewModel",
     "format_size",
     "format_status",

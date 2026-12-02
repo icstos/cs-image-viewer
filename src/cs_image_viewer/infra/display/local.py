@@ -48,8 +48,6 @@ class _Apng:
 class _Loaded:
     """一次「打开」的结果：图像对象 + 帧数 + 可能的 APNG 帧序列。"""
 
-    path: Path
-    stamp: int                    # mtime_ns，用于判断文件是否被外部修改
     image: Image.Image | None = None
     frames: int = 1
     error: str = ""
@@ -197,7 +195,7 @@ class LocalDisplay:
 
     def _open(self, path: Path) -> _Loaded:
         """真正打开：RAW / SVG 走专用解码器，PNG 额外检测 APNG。"""
-        item = _Loaded(path=path, stamp=self._stamp(path))
+        item = _Loaded()
         try:
             image = imaging.load_image(path)
         except Exception as exc:

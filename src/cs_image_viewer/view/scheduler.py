@@ -32,10 +32,5 @@ class PageTaskScheduler:
         return self._page.run_task(_run)
 
     def cancel(self, handle: Any) -> None:
-        """取消一个还没结束的任务；已结束或从未排上队时什么都不做。"""
-        cancel = getattr(handle, "cancel", None)
-        if callable(cancel):
-            try:
-                cancel()
-            except Exception:
-                pass
+        """取消一个还没结束的任务（已结束时 ``TaskFuture`` 自行返回 ``False``）。"""
+        handle.cancel()

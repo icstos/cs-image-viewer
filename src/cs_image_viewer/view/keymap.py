@@ -3,7 +3,7 @@
 只接受 ``(key, ctrl, shift)`` 三个原始值，不接触任何事件对象，因此可以在没有窗口、
 没有框架的环境里逐条断言「按 ← 是下一张」这类规则。
 
-表里同时收下不同平台的按键别名（``PageDown`` / ``Page Down`` / ``PgDn``）；
+按键标签统一小写查表，同时收下带/不带空格的写法（``ArrowLeft`` / ``arrow left``）；
 裸数字键不触发动作，只在 ``Ctrl+0`` / ``Ctrl+1`` 组合里生效。
 """
 
@@ -17,15 +17,12 @@ __all__ = ["CTRL_BINDINGS", "KEY_BINDINGS", "match_key"]
 KEY_BINDINGS: dict[str, Action] = {
     # 下一张：空格 / PageDown / Up / Left
     " ": Action.NEXT, "space": Action.NEXT, "pagedown": Action.NEXT, "page down": Action.NEXT,
-    "pgdn": Action.NEXT, "arrowup": Action.NEXT, "arrow up": Action.NEXT, "up": Action.NEXT,
-    "↑": Action.NEXT,
-    "arrowleft": Action.NEXT, "arrow left": Action.NEXT, "left": Action.NEXT, "←": Action.NEXT,
+    "arrowup": Action.NEXT, "arrow up": Action.NEXT, "up": Action.NEXT,
+    "arrowleft": Action.NEXT, "arrow left": Action.NEXT, "left": Action.NEXT,
     # 上一张：Backspace / PageUp / Down / Right
     "backspace": Action.PREV, "pageup": Action.PREV, "page up": Action.PREV,
-    "pgup": Action.PREV, "arrowdown": Action.PREV, "arrow down": Action.PREV,
-    "down": Action.PREV, "↓": Action.PREV,
+    "arrowdown": Action.PREV, "arrow down": Action.PREV, "down": Action.PREV,
     "arrowright": Action.PREV, "arrow right": Action.PREV, "right": Action.PREV,
-    "→": Action.PREV,
     # 缩放：+ / = 放大，- / _ 缩小（含小键盘）
     "+": Action.ZOOM_IN, "=": Action.ZOOM_IN, "add": Action.ZOOM_IN,
     "numpadadd": Action.ZOOM_IN,
@@ -41,8 +38,8 @@ KEY_BINDINGS: dict[str, Action] = {
     # 动图：A 播放 / 暂停，[ 上一帧，] 下一帧
     "a": Action.ANIM_TOGGLE, "[": Action.FRAME_PREV, "]": Action.FRAME_NEXT,
     # 删除 / 退出
-    "delete": Action.DELETE, "del": Action.DELETE,
-    "escape": Action.EXIT, "esc": Action.EXIT,
+    "delete": Action.DELETE,
+    "escape": Action.EXIT,
 }
 
 #: Ctrl 组合键动作表：(是否按住 Shift, 按键) → 动作。

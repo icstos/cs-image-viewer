@@ -302,7 +302,7 @@ wheel / editable 映射，控制台脚本 `imageviewer = "main:run"` 随即失�
 1. `main.py` 顶部把 `src/` 插入 `sys.path` —— 打包态不会执行 `pip install -e .`，
    包被编译到 `<app>/src/cs_image_viewer/`，没有这段引导就是 `ModuleNotFoundError`；
 2. 指向仓库根 / 资源目录的路径只走 `cs_image_viewer/_paths.py`，不在调用处按
-   `__file__` 数层（src 迁移后层数必然变，且错了不报错）。
+   `__file__` 数层（层级变化不会报错，只会在运行时静默失效）。
 
 ## 结构
 
@@ -340,12 +340,12 @@ src/
     viewmodel/           ── 层 4：界面状态与交互意图，不认识控件
       viewer_vm.py         ViewerViewModel：state / dispatch / 手势 / 播放循环 / 请求 / 导出 / 删除
       formatting.py        状态栏文案（纯函数）
-      ports.py             BackgroundRunner / TaskScheduler / ViewerFacade
+      ports.py             BackgroundRunner / TaskScheduler
     view/                ── 层 5：声明式渲染，只 import ui
       app.py               根组件：装配 + 事件分发 + effect（订阅/尺寸/全屏/提示/弹窗/关窗）
       design.py            设计令牌投影（品牌色 → 色表 / 尺寸 / 字号，snapshot 可导出）
       kit.py                UI 词汇：文本 / 按钮 / 空态 / 提示
-      glass.py             玻璃翻页按钮（压在图片上的浮层，纯工厂，无隐藏签名）
+      glass.py             玻璃翻页按钮（压在图片上的浮层）
       viewport.py          图片视口四层渲染：背景 / 图像 / 框选 / 浮层
       canvas.py            画布装配：视口 + 浮层 + 手势
       bars.py              菜单栏 / 三段式状态栏
@@ -357,10 +357,10 @@ src/
 
 ## 说明
 
-- Flet 1.1（含 0.86 以来）的控件行为与规避方式：`theme_mode` 与窗口尺寸须在 `render()` 后设置；`page.width/height` 是**逻辑客户区**尺寸（初始可能是陈旧值，以 resize 事件为准）；Column 中 expand 子控件会吞掉后续兄弟空间、Stack 的 bottom 定位失效，故布局全部使用显式高度；组合键事件的 ctrl/shift 标志上报不可靠（实测恒为 False），修饰键状态需用 `KeyboardListener` 的 on_key_down/on_key_up 跟踪（+系统键查询兜底），点击图片区时重聚焦。
+- 控件行为约束：`theme_mode` 与窗口尺寸在 `render()` 后设置；`page.width/height` 是逻辑客户区尺寸（初始可能陈旧，以 resize 事件为准）；Column 中 expand 子控件会吞掉后续兄弟空间、Stack 的 bottom 定位失效，故布局用显式高度；组合键标志不可靠，视图层自行跟踪按键并用系统查询合成 ctrl/shift，点击图片区时重聚焦。
 - 冻结控件树：不要在事件回调里对已挂载控件调用 `update()`，状态变化一律经 `use_state` / `use_effect` 触发重渲染；需要「可查询」的界面信息（快捷键、色表、几何）放在纯数据层，而不是从控件树里反读。
 - `IconButton` 一律用 `icon=` 关键字构造：`@ft.control` 生成的 `__init__` 会把子类新增或重声明的字段排在父类字段之前，位置参数会被别的字段吃掉、`icon` 变 `None`，直到控件挂树才由渲染端抛 `IconButton must have either icon or a visible content specified`。本项目的 `view/glass.py` 因此**不做 `IconButton` 子类**，改用纯工厂函数（没有隐藏的签名顺序）；`tools/layered_smoke.py` 断言两枚翻页按钮都带图标。
 - **构造期通过 ≠ 渲染期通过**：条件渲染的控件（如只有多张图才出现的翻页箭头）必须用能触发该分支的真实场景冒烟，单图 / 空窗口会漏掉。
 - **开发模式下窗口不属于 python 进程**：`py main.py` 时窗口由 `flet.exe` 客户端进程创建（pid 与解释器不同），而打包版里 Python 内嵌在 Flutter 进程内。因此 `infra/windows.py` 的外观函数先按 pid 找窗口、找不到再按窗口标题回落 —— 只按 pid 找会让显示看门狗在开发期静默空转。这条由 `layered_smoke.py` 的「窗口外观函数可接受窗口标题」+「main.py 把窗口标题交给窗口外观」守住。
-- **标题栏不手动改色**：曾经调用 DWM 的 `USE_IMMERSIVE_DARK_MODE` 把标题栏压成深色，在浅色系统主题下窗口框架异常发黑。现在标题栏跟随系统主题；自检断言禁止 `apply_dark_title_bar` 回归。
+- **标题栏跟随系统主题**：自检断言不调用 `apply_dark_title_bar`，避免浅色系统下窗口框架发黑。
 - `ui.MenuBar` 的下拉面板位置由 `MenuStyle.alignment` + `SubmenuButton.alignment_offset` 两个量共同决定：Flutter 的 `alignment` 只是**对齐点**（`Alignment.withinRect`），不会把面板内嵌到锚点矩形里，所以顶栏栏目必须撑满栏高并下沉 `MENU_DROP`（= 栏高）才会落在栏下方；嵌套子菜单用 `TOP_RIGHT` 从父项右侧展开。这两个数由 cs-ui 的 `scripts/_menu_bar_logic.py` 断言，改之前先看该文件的说明。
