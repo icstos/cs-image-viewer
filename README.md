@@ -106,7 +106,7 @@ flet build windows --python-version 3.12      # 产物在 build/windows/
 不开窗口的分层自检：
 
 ```bash
-py -3.12 tools/layered_smoke.py         # 149 项：分层约束 + 各层行为 + 装配一致性
+py -3.12 tools/layered_smoke.py         # 154 项：分层约束 + 各层行为 + 装配一致性
 ```
 
 带窗口的启动冒烟：`CSIV_SMOKE=1 CSIV_TIMING=1 py -3.12 main.py <图片>`，

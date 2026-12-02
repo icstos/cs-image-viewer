@@ -321,6 +321,7 @@ class ViewerViewModel:
 
     def _commit_view(self, view: ViewTransform) -> None:
         """落地一个视图变换：夹住边界、作废旧选区、刷新倍率文案。"""
+        self._drag_origin = None
         view = clamp_pan(view, self._state.image_size, self._state.viewport)
         if view == self._state.view and self._state.selection is None:
             return
@@ -355,14 +356,22 @@ class ViewerViewModel:
     # ==================================================================
     # 手势：框选放大 / 右键平移
     # ==================================================================
-    def selection_start(self, x: float, y: float) -> None:
+    def press(self, x: float, y: float) -> None:
+        """记下按下点：``pan_start`` 要越过识别阈值才来，坐标会晚一整步。
+
+        框选起点必须取 ``on_pan_down``；这里的锚点每次按下都重记，避免上一次
+        未收到 ``pan_end`` 时把旧点带进新一轮。
+        """
         self._drag_origin = (x, y)
-        self._set(selection=ViewRect.from_corners(x, y, x, y))
+
+    def selection_start(self, x: float, y: float) -> None:
+        x0, y0 = self._drag_origin or (x, y)
+        self._drag_origin = (x0, y0)
+        self._set(selection=ViewRect.from_corners(x0, y0, x0, y0))
 
     def selection_update(self, x: float, y: float) -> None:
-        if self._drag_origin is None:
-            return
-        x0, y0 = self._drag_origin
+        x0, y0 = self._drag_origin or (x, y)
+        self._drag_origin = (x0, y0)
         self._set(selection=ViewRect.from_corners(x0, y0, x, y))
 
     def selection_end(self) -> None:
@@ -370,6 +379,7 @@ class ViewerViewModel:
 
     def tap(self, x: float, y: float) -> None:
         """单击：落在选区内就放大到该区域，否则取消选区。"""
+        self._drag_origin = None
         region = self._state.selection
         if region is None:
             return
@@ -383,6 +393,7 @@ class ViewerViewModel:
 
     def drag_start(self, x: float, y: float) -> None:
         self._pan_origin = (x, y)
+        self._drag_origin = None
         if self._state.selection is not None:
             self._set(selection=None)
 

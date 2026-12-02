@@ -3,12 +3,8 @@
 只接受 ``(key, ctrl, shift)`` 三个原始值，不接触任何事件对象，因此可以在没有窗口、
 没有框架的环境里逐条断言「按 ← 是下一张」这类规则。
 
-两点历史包袱写在实现里：
-
-* 不同平台 / 输入法对按键的标签不一样（``PageDown`` / ``Page Down`` / ``PgDn``），
-  表里把它们一并收下；
-* 裸数字键不触发任何动作 —— 它们只作为 ``Ctrl+0`` / ``Ctrl+1`` 的组合出现，
-  否则用户误按一下数字就会跳视图。
+表里同时收下不同平台的按键别名（``PageDown`` / ``Page Down`` / ``PgDn``）；
+裸数字键不触发动作，只在 ``Ctrl+0`` / ``Ctrl+1`` 组合里生效。
 """
 
 from __future__ import annotations
@@ -62,10 +58,9 @@ CTRL_BINDINGS: dict[tuple[bool, str], Action] = {
 def match_key(key: str, *, ctrl: bool = False, shift: bool = False) -> Action | None:
     """把一次按键翻译成动作；不认识的键返回 ``None``。
 
-    ``ctrl`` / ``shift`` 由调用方显式给出：Flet 1.1.x 的事件标志在失焦或输入法
-    介入时会漏报，视图层用「自己跟踪的按键状态 + 系统查询」合成这两个布尔值，
-    比直接信任事件字段可靠。
-    """
+    ``ctrl`` / ``shift`` 由调用方显式给出：事件标志在失焦或输入法介入时会漏报，
+    视图层用「自跟踪按键状态 + 系统查询」合成这两个布尔值更可靠。
+"""
     label = key.strip().lower() or " "
     if ctrl:
         return CTRL_BINDINGS.get((shift, label))

@@ -18,7 +18,7 @@
 from __future__ import annotations
 
 import ui
-from ui import FONT_SIZE, ICON_SIZE, RADIUS, SPACE
+from ui import FONT_SIZE, ICON_SIZE, SPACE
 from ui.core.palette import build_scheme
 from ui.core.tokens import PRIMARY_SEEDS
 
@@ -39,7 +39,6 @@ SCHEME: dict[str, str] = build_scheme(BRAND_PRIMARY, MODE)
 C_CANVAS = SCHEME["surface_container_lowest"]   # 图片区（最沉浸的一层）
 C_SURFACE = SCHEME["surface"]                   # 窗口底衬：任何漏画帧露出的都是深色
 C_PANEL = SCHEME["surface_container_low"]       # 菜单栏 / 状态栏 / 弹窗
-C_DIVIDER = SCHEME["surface_container"]         # 菜单内分隔线
 C_LINE = SCHEME["surface_container_high"]       # 面板描边
 
 # ─── 文字：三档视觉重量 ──────────────────────────────────────────────────
@@ -82,15 +81,11 @@ FONT_TITLE = FONT_SIZE["title"]                # 16
 ICON_MENU = ICON_SIZE["sm"]                    # 14
 ICON_EMPTY = SPACE["12"] + SPACE["2"]          # 56：空态图标（48 + 8）
 
-# ─── 间距 / 圆角 ────────────────────────────────────────────────────────
-PAD_XS = SPACE["1"]                            # 4
+# ─── 间距 ────────────────────────────────────────────────────────────────
 PAD_SM = SPACE["2"]                            # 8
 PAD_MD = SPACE["3"]                            # 12
 PAD_LG = SPACE["4"]                            # 16
 PAD_XL = SPACE["6"]                            # 24
-RADIUS_SM = RADIUS["sm"]
-RADIUS_MD = RADIUS["md"]
-RADIUS_LG = RADIUS["lg"]
 
 
 def snapshot() -> dict[str, object]:

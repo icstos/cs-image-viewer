@@ -104,11 +104,6 @@ class DialogRequest:
     modal: bool = True
     selectable: bool = False
 
-    @property
-    def confirmable(self) -> bool:
-        """是否有「确认」这条路（只读信息框只有关闭）。"""
-        return bool(self.confirm_label)
-
 
 @dataclass(frozen=True, slots=True)
 class ViewerState:

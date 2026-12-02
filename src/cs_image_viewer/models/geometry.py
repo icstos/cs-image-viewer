@@ -114,10 +114,6 @@ class ViewRect:
         return self.top + self.height
 
     @property
-    def center(self) -> ViewPoint:
-        return ViewPoint(self.left + self.width / 2, self.top + self.height / 2)
-
-    @property
     def is_dragged_region(self) -> bool:
         """是否够格当作「框选放大」的区域。"""
         return self.width >= MIN_REGION and self.height >= MIN_REGION

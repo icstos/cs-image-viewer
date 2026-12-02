@@ -25,6 +25,7 @@ import asyncio
 import inspect
 import sys
 import tempfile
+from types import SimpleNamespace
 from collections.abc import Sequence
 from pathlib import Path
 
@@ -54,6 +55,7 @@ from cs_image_viewer.models import geometry as G
 from cs_image_viewer.service import DisplayProvider, FileTrash, ViewerService
 from cs_image_viewer.service.gallery import Gallery
 from cs_image_viewer.view import bars, canvas, design, dialogs, glass, keymap, kit, menu
+from cs_image_viewer.view import app as app_mod
 from cs_image_viewer.view.app import build_app
 from cs_image_viewer.view.viewport import ImageViewport
 from cs_image_viewer.viewmodel import ViewerViewModel
@@ -576,6 +578,20 @@ def check_viewmodel() -> None:
                                     geometry_vm.state.viewport)
             check("Ctrl+滚轮放大",
                   after > before and geometry_vm.state.view.mode == "custom")
+            # pan_start 晚于真实按下点，起点必须取 on_pan_down 记下的锚点。
+            geometry_vm.press(72, 42)
+            geometry_vm.selection_start(245, 269)
+            geometry_vm.selection_update(300, 200)
+            anchored = geometry_vm.state.selection
+            check("框选起点取按下点",
+                  anchored is not None and anchored.left == 72 and anchored.top == 42)
+            geometry_vm.selection_end()
+            geometry_vm.press(11, 13)
+            geometry_vm.selection_start(50, 60)
+            renewed = geometry_vm.state.selection
+            check("新一轮不沿用旧锚点",
+                  renewed is not None and renewed.left == 11 and renewed.top == 13)
+            geometry_vm.selection_end()
             geometry_vm.selection_start(100, 100)
             geometry_vm.selection_update(400, 300)
             region = geometry_vm.state.selection
@@ -654,12 +670,14 @@ def check_view() -> None:
     check("确认框内容由调用方给", dialog.content is not None)
     check("空态可构造", len(kit.empty_stage().controls) == 3)
 
+    handlers = canvas.CanvasHandlers(on_pan_down=lambda event: None)
     stage = canvas.build_canvas(
         src=None, image_size=G.ViewSize(), viewport=G.ViewSize.of(900, 560),
         view=G.ViewTransform(), selection=None, height=560, fullscreen=False,
-        handlers=canvas.CanvasHandlers(), placeholder=kit.empty_stage(),
+        handlers=handlers, placeholder=kit.empty_stage(),
     )
     check("画布可构造", stage.height == 560)
+    check("画布绑定 pan_down 记锚点", stage.on_pan_down is handlers.on_pan_down)
 
     with_nav = canvas.build_canvas(
         src="data:image/png;base64,AAAA", image_size=G.ViewSize.of(1600, 900),
@@ -702,6 +720,17 @@ def check_view() -> None:
     vm, _, _ = _view_model()
     app = build_app(vm)
     check("根组件由 viewmodel 构造", callable(app))
+
+    point_event = SimpleNamespace(local_position=SimpleNamespace(x=12.5, y=34.0))
+    received: list[tuple[float, float]] = []
+    forward = app_mod._forward_point(lambda x, y: received.append((x, y)))
+    forward(point_event)
+    forward(SimpleNamespace())
+    check("鼠标事件统一取局部坐标",
+          app_mod._local_point(point_event) == (12.5, 34.0)
+          and app_mod._local_point(SimpleNamespace()) == (None, None)
+          and received == [(12.5, 34.0)])
+
     design_shot = design.snapshot()
     check("设计快照含色表", len(design_shot["colors"]) >= 10)
     check("色表可由品牌色复算",

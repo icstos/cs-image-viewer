@@ -1,16 +1,8 @@
-"""画布构件 —— 把 :class:`cs_image_viewer.view.viewport.ImageViewport`、玻璃翻页按钮与手势层装配起来。
+"""画布装配 —— 视口 + 玻璃翻页按钮 + 手势层。
 
-几何（倍率 / 平移 / 框选 / 滚轮意图 / 按钮位置）全部在 :mod:`viewer.geometry` 里算，
-这里只做三件事：把结果交给视口渲染、把本项目的浮层按钮塞进视口的 ``overlay``
-口子、把原始输入事件转交给 app.py 的动作层。构件本身无状态、无业务判断，可以
-单独构造来检查控件树。
-
-视口不画导航按钮 —— 皮肤是产品决策，它只提供 ``overlay``。玻璃按钮在
-:mod:`cs_image_viewer.view.glass`，位置仍取自同一层的 ``nav_geometry()``。
-
-手势绑定沿用 Flet 的 ``GestureDetector``：左键拖拽框选、区内单击放大、右键拖拽
-平移、滚轮翻页 / 滚动 / 缩放、双击切全屏。``drag_interval=16`` 把拖动事件节流到
-约 60Hz，避免每个像素都回 Python 触发一次重绘。
+几何规则都在 :mod:`cs_image_viewer.models.geometry`，这里只把结果交给视口、
+把浮层按钮塞进 ``overlay``、把原始事件转给调用方。``drag_interval=16`` 将拖动
+事件节流到约 60Hz，避免每个像素都回 Python 触发一次重绘。
 """
 
 from __future__ import annotations
@@ -33,6 +25,7 @@ class CanvasHandlers:
     """一组事件回调；纯数据，测试里可以填假函数验证装配。"""
 
     on_tap_down: Callable | None = None
+    on_pan_down: Callable | None = None
     on_tap: Callable | None = None
     on_pan_start: Callable | None = None
     on_pan_update: Callable | None = None
@@ -98,6 +91,7 @@ def build_canvas(
         expand=fullscreen,
         drag_interval=16,
         on_tap_down=handlers.on_tap_down,
+        on_pan_down=handlers.on_pan_down,
         on_tap=handlers.on_tap,
         on_pan_start=handlers.on_pan_start,
         on_pan_update=handlers.on_pan_update,

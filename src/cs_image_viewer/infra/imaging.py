@@ -69,15 +69,6 @@ def frame_count(im: Image.Image) -> int:
         return 1
 
 
-def probe(path: str | Path) -> tuple[int, int, int]:
-    """读头信息：(宽, 高, 帧数)。RAW/SVG 会触发完整解码（由调用方缓存）。"""
-    im = load_image(path)
-    try:
-        return im.size[0], im.size[1], frame_count(im)
-    finally:
-        _close(im)
-
-
 # ---------------------------------------------------------------------------
 # 变换
 # ---------------------------------------------------------------------------
@@ -162,44 +153,6 @@ def to_data_uri(im: Image.Image) -> str:
     """编码为 data URI（Flet 的 `Image.src` 直接可用）。"""
     data, mime = encode_display(im)
     return f"data:{mime};base64,{base64.b64encode(data).decode('ascii')}"
-
-
-def bytes_to_data_uri(data: bytes, mime: str) -> str:
-    """已编码字节流 -> data URI。"""
-    return f"data:{mime};base64,{base64.b64encode(data).decode('ascii')}"
-
-
-# ---------------------------------------------------------------------------
-# 一次性完整管线（服务侧与导出共用）
-# ---------------------------------------------------------------------------
-
-
-def render(
-    path: str | Path,
-    rotation: int = 0,
-    flip_h: bool = False,
-    flip_v: bool = False,
-    frame: int = 0,
-    max_pixels: int = MAX_ENCODE_PIXELS,
-    max_dim: int = MAX_ENCODE_DIM,
-) -> tuple[bytes, str, int, int]:
-    """从头解码一张图并渲染成显示用字节流。
-
-    返回 `(字节, mime, 显示宽, 显示高)`；一次调用内完成句柄的打开与释放，
-    调用方不需要（也不应该）缓存 PIL 对象。
-    """
-    im = load_image(path)
-    try:
-        if frame_count(im) > 1:
-            im.seek(frame)
-        im.load()
-        cur = ImageOps.exif_transpose(im)        # 按 EXIF 方向摆正照片
-        cur = normalize_mode(cur)
-        cur = apply_transform(limit_size(cur, max_pixels, max_dim), rotation, flip_h, flip_v)
-        data, mime = encode_display(cur)
-        return data, mime, cur.width, cur.height
-    finally:
-        _close(im)
 
 
 def save_png(im: Image.Image, out_path: str | Path) -> None:

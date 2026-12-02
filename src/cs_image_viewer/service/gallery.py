@@ -165,15 +165,6 @@ class Gallery:
             return 0
         return max(1, self._display.probe(current).frames or 1)
 
-    def set_frame(self, frame: int) -> bool:
-        """跳到指定帧；非动图复位为 0 并返回 ``False``。"""
-        count = self.frames()
-        if count <= 1:
-            self._frame = 0
-            return False
-        self._frame = max(0, min(frame, count - 1))
-        return True
-
     def step_frame(self, delta: int) -> bool:
         """动图内循环前进 / 后退一帧。"""
         count = self.frames()

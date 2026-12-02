@@ -34,10 +34,6 @@ __all__ = ["LocalDisplay"]
 #: 编码结果缓存条目上限：旋转 / 翻转 / 逐帧会组合出很多键，留 64 条足够翻页。
 _ENCODED_LIMIT = 64
 
-#: 依赖文件句柄进行多帧 seek 的格式（其余格式完全解码后可释放句柄）。
-#: 直接取自模型层，不经 ``infra.imaging`` 转发 —— 格式白名单只有一处定义。
-_SEEK_FORMATS = SEEK_FORMATS
-
 
 @dataclass(slots=True)
 class _Apng:
@@ -214,7 +210,7 @@ class LocalDisplay:
                 item.apng = _read_apng(path)
                 if item.apng is not None:
                     item.frames = max(item.frames, len(item.apng.frames))
-            if item.frames <= 1 and path.suffix.lower() not in _SEEK_FORMATS:
+            if item.frames <= 1 and path.suffix.lower() not in SEEK_FORMATS:
                 # 单帧：完全解码后归还句柄，避免占用文件（Windows 上删不掉）
                 image.load()
                 handle = getattr(image, "fp", None)

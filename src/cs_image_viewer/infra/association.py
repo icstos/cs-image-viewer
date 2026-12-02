@@ -83,16 +83,6 @@ EXE_CONFIG = "app-exe.txt"  # 记录 exe 全路径：vbs 模式用 UTF-16，cmd 
 # 打包产物可能的文件名（pyproject 的 [tool.flet.windows].artifact 决定）
 EXE_CANDIDATES = ("ImageViewer.exe", "cs-image-viewer.exe", "imageviewer.exe")
 
-# 兜底扩展名列表（正常路径下从 models/formats.py 的 IMAGE_EXTS 读取，保持单一来源）
-_FALLBACK_EXTS = (
-    ".jpg", ".jpeg", ".jpe", ".jfif", ".png", ".bmp", ".gif", ".webp",
-    ".tif", ".tiff", ".psd", ".svg", ".heic", ".heif",
-    ".cr2", ".cr3", ".nef", ".nrw", ".arw", ".srf", ".dng", ".raf", ".orf",
-    ".rw2", ".pef", ".srw", ".erf", ".3fr", ".mef", ".mrw", ".iiq", ".kdc",
-    ".raw", ".x3f",
-)
-
-
 # ---------------------------------------------------------------------------
 # 启动器模板
 #   * 内容保持纯 ASCII，且**不嵌入 exe 名称**（exe 路径走 app-exe.txt），
@@ -185,13 +175,10 @@ start "" "%EXE%"
 # 基础工具
 # ---------------------------------------------------------------------------
 def image_extensions() -> list[str]:
-    """图片扩展名列表（优先复用模型层的权威定义，避免两处列表漂移）。"""
-    try:
-        from ..models.formats import IMAGE_EXTS
+    """图片扩展名列表（唯一来源：模型层的格式白名单）。"""
+    from ..models.formats import IMAGE_EXTS
 
-        return sorted(IMAGE_EXTS)
-    except Exception:
-        return sorted(_FALLBACK_EXTS)
+    return sorted(IMAGE_EXTS)
 
 
 def _declared_artifact_names(repo: Path) -> list[str]:
@@ -632,19 +619,16 @@ def uninstall(remove_launcher: bool = True, verbose: bool = True) -> None:
             removed.append(rf"HKCU\{verb_path}")
 
     if remove_launcher:
-        repo = repo_root()
-        # 稳定目录 + 旧版本曾写过的产物目录，一并清理
-        for d in {default_launcher_dir(), repo / "build" / "windows", repo / "dist"}:
-            for name in (LAUNCHER_VBS, LAUNCHER_CMD, EXE_CONFIG):
-                f = d / name
-                if f.is_file():
-                    f.unlink()
-                    removed.append(str(f))
-            if d == default_launcher_dir():
-                try:
-                    d.rmdir()  # 只在已空时删掉
-                except OSError:
-                    pass
+        launcher_dir = default_launcher_dir()
+        for name in (LAUNCHER_VBS, LAUNCHER_CMD, EXE_CONFIG):
+            f = launcher_dir / name
+            if f.is_file():
+                f.unlink()
+                removed.append(str(f))
+        try:
+            launcher_dir.rmdir()  # 只在已空时删掉
+        except OSError:
+            pass
 
     _notify_shell()
     if verbose:

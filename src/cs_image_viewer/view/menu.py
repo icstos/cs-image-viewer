@@ -21,7 +21,6 @@ from ..models import (
     ViewerState,
     interval_action,
 )
-from . import design as D
 
 __all__ = ["build_sections", "shortcut_table", "validate_actions"]
 
@@ -151,7 +150,3 @@ def validate_actions(dispatch: dict[Action, object]) -> tuple[str, ...]:
     # 动作表允许比菜单多：next / prev 只由键盘触发，没有菜单入口。
     problems += [f"动作表缺 key：{key}" for key in sorted(set(leaf_keys) - handled)]
     return tuple(problems)
-
-
-#: 菜单图标的尺寸来自设计层，保证与全应用同源（可查、可复算）。
-MENU_ICON_SIZE = D.ICON_MENU

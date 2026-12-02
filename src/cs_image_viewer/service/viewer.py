@@ -57,10 +57,6 @@ class ViewerService:
         """把目录扫描结果应用到单文件列表上；返回是否扩展了。"""
         return self._gallery.apply_listing(listing)
 
-    def expand_folder(self) -> bool:
-        """一步到位的「扫 + 应用」（脚本与自检用；界面走两段式）。"""
-        return self.apply_listing(self.candidates())
-
     # ------------------------------------------------------------------
     # 导航与渲染
     # ------------------------------------------------------------------

@@ -1,12 +1,7 @@
 """UI 词汇层 —— 把 cs-ui 组件装配成 ImageViewer 说话的方式。
 
-三条约定（与 ``cs-video-player`` 的 kit 同构，跨项目读代码不用重新学）：
-
-1. **控件一律走 ``ui`` 门面**，本模块不出现底层框架包的导入；
-2. **构件是纯函数**：值从参数进、意图从回调出，不持有状态、不读全局可变状态；
-3. **文案密度克制**：一个控件只承担一个意思，能用键帽说清的不再加一行字。
-
-颜色、字号、间距、圆角全部来自 :mod:`cs_image_viewer.view.design`，因此换配色、调密度只动一处。
+控件一律走 ``ui`` 门面；构件是纯函数（值从参数进、意图从回调出）；
+颜色、字号、间距、圆角全部来自 :mod:`cs_image_viewer.view.design`。
 """
 
 from __future__ import annotations
@@ -18,17 +13,7 @@ import ui
 from ..models import Tone
 from . import design as D
 
-__all__ = [
-    "button",
-    "caption",
-    "confirm_button",
-    "empty_stage",
-    "muted",
-    "panel",
-    "text",
-    "title",
-    "toast",
-]
+__all__ = ["button", "caption", "empty_stage", "panel", "text", "title", "toast"]
 
 
 # ─── 文本 ────────────────────────────────────────────────────────────────
@@ -60,11 +45,6 @@ def text(
         weight=weight or ui.FontWeight.W_400,
         **kwargs,
     )
-
-
-def muted(value: str, **kwargs) -> ui.Control:
-    """次级信息：规格、耗时、说明文字。"""
-    return text(value, color=D.C_MUTED, **kwargs)
 
 
 def caption(value: str, **kwargs) -> ui.Control:
@@ -125,18 +105,9 @@ def button(
     )
 
 
-def confirm_button(label: str, on_click: Callable) -> ui.Control:
-    """次要动作（取消 / 关闭）：文字按钮，不与主操作抢视觉重量。"""
-    return button(label, on_click)
-
-
 # ─── 空态 ────────────────────────────────────────────────────────────────
 def empty_stage() -> ui.Control:
-    """图片区空态：一句主提示 + 两组键帽，不铺一整屏帮助文字。
-
-    键帽由 :class:`ui.Kbd` 画，用户读到的是「这是一个键」而不是一行灰字；
-    「打开图片 / 打开文件夹」两个入口分行语义，密度比原来的一长串更松。
-    """
+    """图片区空态：一句主提示 + 两组键帽，不铺一整屏帮助文字。"""
     hint = ui.Row(
         spacing=D.PAD_SM,
         tight=True,

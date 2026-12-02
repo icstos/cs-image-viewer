@@ -44,10 +44,6 @@ class Transform:
             return replace(self, flip_h=not self.flip_h)
         return replace(self, flip_v=not self.flip_v)
 
-    def cleared(self) -> Transform:
-        """复位（切换图片时用：新图不该继承上一张的旋转）。"""
-        return Transform()
-
 
 @dataclass(frozen=True, slots=True)
 class ImageProbe:
@@ -63,10 +59,6 @@ class ImageProbe:
     frames: int = 1
     size_bytes: int = 0
     error: str = ""
-
-    @property
-    def animated(self) -> bool:
-        return self.ok and self.frames > 1
 
 
 @dataclass(frozen=True, slots=True)

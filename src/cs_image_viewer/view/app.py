@@ -1,19 +1,8 @@
-"""根组件 —— 把 :class:`ViewerState` 铺成界面，把事件交回 viewmodel。
+"""根组件 —— 状态 → 控件树，事件 → viewmodel。
 
-这个文件里没有业务逻辑，只有三件事：
-
-============ ==========================================================
-渲染         ``build_*`` 构件按状态装配（``UI = f(state)``）
-分发        菜单 / 键盘 / 鼠标 / 滚轮 → ``vm.dispatch`` 与手势方法
-副作用       订阅、窗口尺寸、全屏、提示、弹窗、关闭 —— 全部由 effect 声明
-============ ==========================================================
-
-副作用为什么都做成 effect 而不是「点了就执行」：这样「状态是唯一真相」不会破。
-例如全屏：按钮只把 ``fullscreen`` 翻过来，真正设置窗口属性的是依赖该字段的
-effect；于是无论谁改了状态（按钮、快捷键、双击），窗口属性都会跟上。
-
-由于 viewmodel 自己托管播放循环（见 ``_reconcile_loops``），本文件连定时器都
-不需要 —— 视图只负责「画」，以及把用户动作翻译成对 viewmodel 的调用。
+副作用一律声明成 effect：按钮只改状态，窗口属性、提示、弹窗等由状态驱动，
+因此按钮、快捷键、双击等入口不会各走一套逻辑。播放循环由 viewmodel 托管，
+本文件不持有定时器。
 """
 
 from __future__ import annotations
@@ -34,12 +23,10 @@ from .keymap import match_key
 from .kit import empty_stage, toast
 from .menu import build_sections
 
-#: ``ImageViewerApp`` 是 :func:`build_app` **内部**定义的组件（它要闭包捕获 vm），
-#: 不是模块级名字，因此不能出现在 ``__all__`` 里（否则 ``from ... import *`` 直接炸）。
 __all__ = ["build_app", "remember_window_size"]
 
-#: 最近一次窗口 resize 报告的尺寸。0.86.x 的 ``page.height`` 常常是陈旧值，
-#: 因此启动阶段的视口高度以这个值为准（由 main.py 的 resize 钩子先记下来）。
+#: 最近一次 resize 报告的客户端尺寸；``page.height`` 在启动阶段可能陈旧，
+#: 视口高度以这里为准（main.py 的 resize 钩子先记下）。
 _window_size: tuple[float, float] | None = None
 
 
@@ -47,6 +34,22 @@ def remember_window_size(width: float, height: float) -> None:
     """记录窗口尺寸（main.py 在 render 之前挂到 ``page.on_resize`` 上）。"""
     global _window_size
     _window_size = (width, height)
+
+
+def _local_point(event: Any) -> tuple[float | None, float | None]:
+    """取相对手势区的逻辑像素坐标；没有坐标的事件返回 ``(None, None)``。"""
+    local = getattr(event, "local_position", None)
+    return (local.x, local.y) if local is not None else (None, None)
+
+
+def _forward_point(method: Callable[[float, float], None]) -> Callable[[Any], None]:
+    """把带坐标的事件转成 viewmodel 的两参数方法调用。"""
+    def handler(event: Any) -> None:
+        x, y = _local_point(event)
+        if x is not None and y is not None:
+            method(x, y)
+
+    return handler
 
 
 def build_app(
@@ -91,7 +94,7 @@ def build_app(
                 if _window_size:
                     _sync_viewport()
                     return
-                await _sleep(0.25)
+                await asyncio.sleep(0.25)
 
         def _on_resize(event: Any) -> None:
             remember_window_size(event.width, event.height)
@@ -139,40 +142,9 @@ def build_app(
             if listener is not None:
                 page.run_task(listener.focus)
 
-        # ── 鼠标：位置取值 + 转交 viewmodel ─────────────────────────────
-        def _point(event: Any) -> tuple[float | None, float | None]:
-            local = getattr(event, "local_position", None)
-            if local is None:
-                return None, None
-            return local.x, local.y
-
-        def _on_tap(event: Any) -> None:
-            x, y = _point(event)
-            if x is not None and y is not None:
-                vm.tap(x, y)
-
-        def _on_pan_start(event: Any) -> None:
-            x, y = _point(event)
-            if x is not None and y is not None:
-                vm.selection_start(x, y)
-
-        def _on_pan_update(event: Any) -> None:
-            x, y = _point(event)
-            if x is not None and y is not None:
-                vm.selection_update(x, y)
-
-        def _on_right_pan_start(event: Any) -> None:
-            x, y = _point(event)
-            if x is not None and y is not None:
-                vm.drag_start(x, y)
-
-        def _on_right_pan_update(event: Any) -> None:
-            x, y = _point(event)
-            if x is not None and y is not None:
-                vm.drag_update(x, y)
-
+        # ── 鼠标：统一取局部坐标，再转交 viewmodel ─────────────────────
         def _on_scroll(event: Any) -> None:
-            x, y = _point(event)
+            x, y = _local_point(event)
             vm.scroll(event.scroll_delta.y, x=x, y=y, ctrl=_ctrl_down())
 
         def _navigate(delta: int) -> Callable[[Any], None]:
@@ -274,12 +246,13 @@ def build_app(
             placeholder=empty_stage() if state.show_placeholder else None,
             handlers=CanvasHandlers(
                 on_tap_down=_refocus,
-                on_tap=_on_tap,
-                on_pan_start=_on_pan_start,
-                on_pan_update=_on_pan_update,
+                on_pan_down=_forward_point(vm.press),
+                on_tap=_forward_point(vm.tap),
+                on_pan_start=_forward_point(vm.selection_start),
+                on_pan_update=_forward_point(vm.selection_update),
                 on_pan_end=lambda _e: vm.selection_end(),
-                on_right_pan_start=_on_right_pan_start,
-                on_right_pan_update=_on_right_pan_update,
+                on_right_pan_start=_forward_point(vm.drag_start),
+                on_right_pan_update=_forward_point(vm.drag_update),
                 on_right_pan_end=lambda _e: vm.drag_end(),
                 on_scroll=_on_scroll,
                 on_double_tap=lambda _e: vm.toggle_fullscreen(),
@@ -316,10 +289,6 @@ def build_app(
 # ---------------------------------------------------------------------------
 # 辅助
 # ---------------------------------------------------------------------------
-async def _sleep(seconds: float) -> None:
-    await asyncio.sleep(seconds)
-
-
 def _request_label(request: RequestKind) -> str:
     """对话框失败时回执的开头（「导出失败」而不是「操作失败」）。"""
     return "导出" if request is RequestKind.SAVE_FRAME else "打开文件"

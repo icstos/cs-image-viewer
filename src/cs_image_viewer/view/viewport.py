@@ -1,6 +1,6 @@
 """ImageViewport —— 本项目的图片**渲染层**。
 
-与 :mod:`viewer.geometry` 成对：那边算，这边画。组件是**无状态纯函数**（值从
+与 :mod:`cs_image_viewer.models.geometry` 成对：那边算，这边画。组件是**无状态纯函数**（值从
 参数进、意图从回调出），因此：
 
 * 视图状态归应用（``use_state`` / ``ViewTransform``），这里不持有、不偷偷改；
@@ -18,13 +18,8 @@
 ============ ==========================================================
 
 **本组件不画导航按钮。** 「翻页箭头长什么样」是产品的视觉决策，所以只留一个
-``overlay`` 口子：位置由 :func:`viewer.geometry.nav_geometry` 算，皮肤与三态
-由调用方决定（本项目的实现见 :mod:`cs_image_viewer.view.glass`）。
-
-.. note::
-   这一层原本在 cs-ui 作为公共组件，2026-11-14 随 :mod:`viewer.geometry` 一起
-   撤回。四层结构是看图软件的取舍（选区压在图上、箭头压在选区上、切图要免闪），
-   通用化只会把别人的产品绑到这套取舍上。
+``overlay`` 口子：位置由 :func:`cs_image_viewer.models.geometry.nav_geometry` 算，
+皮肤与三态由调用方决定（本项目的实现见 :mod:`cs_image_viewer.view.glass`）。
 """
 
 from __future__ import annotations

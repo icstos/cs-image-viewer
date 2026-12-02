@@ -21,16 +21,7 @@ T = TypeVar("T")
 
 
 class AsyncioRunner:
-    """在默认线程池里执行阻塞调用（``PIL`` / 磁盘 / 注册表都走它）。"""
-
-    def __init__(self, max_workers: int | None = None) -> None:
-        self._max_workers = max_workers
+    """把阻塞调用交给事件循环的默认线程池（实现 ``BackgroundRunner``）。"""
 
     async def run(self, work: Callable[[], T]) -> T:
-        loop = asyncio.get_running_loop()
-        if self._max_workers is None:
-            return await loop.run_in_executor(None, work)
-        from concurrent.futures import ThreadPoolExecutor
-
-        with ThreadPoolExecutor(max_workers=self._max_workers) as pool:
-            return await loop.run_in_executor(pool, work)
+        return await asyncio.get_running_loop().run_in_executor(None, work)

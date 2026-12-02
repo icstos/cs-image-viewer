@@ -98,30 +98,21 @@ def log_crash(where: str) -> None:
 # ---------------------------------------------------------------------------
 # 启动参数
 # ---------------------------------------------------------------------------
-def _resolve_start_path() -> tuple[str | None, str]:
-    """确定启动时要打开的文件 / 文件夹，返回 ``(绝对路径, 来源说明)``。
+def _resolve_start_path() -> str | None:
+    """确定启动时要打开的文件 / 文件夹。
 
-    两条通道按优先级：
-
-    1. ``IMAGEVIEWER_OPEN`` 环境变量 —— 打包后「打开方式」的主通道。
-       ``flet build`` 产物的 Dart 外壳会把任何命令行参数当成「开发模式」的页面
-       地址，关联命令直接传 ``"%1"`` 会导致 Python 端完全不启动，因此改由启动器
-       写环境变量并以**无参数**方式拉起 exe。
-    2. 命令行参数 —— 开发期 ``py -3.12 main.py <路径>`` 及控制台脚本。
-
-    不存在的路径直接跳过（关联表里的历史记录可能已指向被删除的文件）。
+    优先 ``IMAGEVIEWER_OPEN``：打包版 Dart 外壳会把命令行参数当开发页面地址，
+    因此「打开方式」由启动器写环境变量、无参数拉起 exe。命令行参数仅用于开发
+    和控制台脚本。不存在的路径直接跳过。
     """
-    candidates: list[tuple[str | None, str]] = [
-        (os.environ.get(OPEN_ENV), f"env:{OPEN_ENV}"),
-        *((argument, "argv") for argument in sys.argv[1:]),
-    ]
-    for raw, source in candidates:
+    candidates = (os.environ.get(OPEN_ENV), *sys.argv[1:])
+    for raw in candidates:
         if not raw:
             continue
         candidate = os.path.abspath(raw.strip().strip('"'))
         if os.path.exists(candidate):
-            return candidate, source
-    return None, "none"
+            return candidate
+    return None
 
 
 # ---------------------------------------------------------------------------
@@ -212,7 +203,7 @@ async def _main(page: ui.Page) -> None:
     # 在 render 前捕获初始客户端尺寸（page.width/height 可能陈旧）
     page.on_resize = lambda event: remember_window_size(event.width, event.height)
 
-    start_path, start_source = _resolve_start_path()
+    start_path = _resolve_start_path()
     os.environ.pop(OPEN_ENV, None)          # 用掉即清，避免泄漏
     _mark("start path resolved")
 
@@ -235,15 +226,15 @@ async def _main(page: ui.Page) -> None:
     await _reveal_window(page)
 
     if os.environ.get("CSIV_SMOKE"):        # 冒烟测试模式：数秒后自动退出
-        page.run_task(_smoke_run, page, start_source, start_path)
+        page.run_task(_smoke_run, page, start_path)
 
 
 # ---------------------------------------------------------------------------
 # 冒烟
 # ---------------------------------------------------------------------------
-async def _smoke_run(page: ui.Page, start_source: str, start_path: str | None) -> None:
+async def _smoke_run(page: ui.Page, start_path: str | None) -> None:
     """``CSIV_SMOKE=1`` 时的自检输出与自动退出（正常启动不执行）。"""
-    print(f"[smoke] argv={sys.argv[1:]} start={start_source} start_path={start_path}", flush=True)
+    print(f"[smoke] argv={sys.argv[1:]} start_path={start_path}", flush=True)
     await asyncio.sleep(2)
     print(
         f"[smoke] window={page.window.width}x{page.window.height} "

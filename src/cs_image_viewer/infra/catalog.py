@@ -15,9 +15,9 @@ import os
 import re
 from pathlib import Path
 
-from ..models.formats import IMAGE_EXTS
+from ..models.formats import is_image_path
 
-__all__ = ["IMAGE_EXTS", "SortKey", "is_image", "list_images", "natural_key"]
+__all__ = ["SortKey", "list_images", "natural_key"]
 
 _DIGIT_RE = re.compile(r"(\d+)")
 
@@ -37,24 +37,21 @@ def natural_key(text: str) -> SortKey:
     )
 
 
-def is_image(path: Path) -> bool:
-    """按扩展名判断是否支持解码（不做文件是否存在以外的 IO）。"""
-    return path.suffix.lower() in IMAGE_EXTS
-
-
 def list_images(folder: Path) -> list[Path]:
     """列出目录内的图片文件（自然排序）；目录不可读时返回空列表。
 
     用 ``os.scandir`` 而非 ``iterdir``：文件类型来自目录项自带的元数据，
     不必对每个文件再 stat 一次 —— 大目录与网络盘上省下的就是成百上千次系统调用。
     """
+    files: list[Path] = []
     try:
         with os.scandir(folder) as entries:
-            files = [
-                Path(entry.path)
-                for entry in entries
-                if entry.is_file() and os.path.splitext(entry.name)[1].lower() in IMAGE_EXTS
-            ]
+            for entry in entries:
+                if not entry.is_file():
+                    continue
+                path = Path(entry.path)
+                if is_image_path(path):
+                    files.append(path)
     except OSError:
         return []
     return sorted(files, key=lambda p: natural_key(p.stem))
